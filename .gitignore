@@ -1,0 +1,15 @@
+/target/
+/.idea/
+/.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+/.claude/settings.local.json
+
+# Everything Seal knows about someone's music stays on their machine
+/data/
+*.db
+*.db-*
+*.wav
+*.als
+/application-local.yml
