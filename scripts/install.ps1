@@ -58,4 +58,4 @@ New-SealShortcut $startMenu '--open'
 if ($NoAutostart) { if (Test-Path $startup) { Remove-Item $startup } } else { New-SealShortcut $startup '' }
 
 Start-Process $startMenu
-Write-Host 'Seal is running at http://localhost:4747 and in the notification area.'
+Write-Host 'Seal is running at http://127.0.0.1:4747 and in the notification area.'

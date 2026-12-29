@@ -35,7 +35,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
 This builds Seal, puts it in `%LOCALAPPDATA%\Seal`, adds it to the Start menu, and starts it with Windows (leave that out
-with `-NoAutostart`). Open <http://localhost:4747> and choose your three folders. Run the script again to update.
+with `-NoAutostart`). Open <http://127.0.0.1:4747> and choose your three folders. Run the script again to update.
 
 To turn Seal off, right-click its red icon by the clock and choose **Quit**. `install.ps1 -Uninstall` removes the app and
 keeps your data.

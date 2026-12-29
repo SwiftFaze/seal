@@ -93,8 +93,9 @@ class Tray(
         private const val RED = 0xFF3B2F
         private const val INK = 0x0C0C12
 
+        /** By number: Windows tries `localhost` as IPv6 first, where Seal does not listen, and waits for that to fail. */
         fun browse(port: Int) {
-            runCatching { Desktop.getDesktop().browse(URI("http://localhost:$port/")) }
+            runCatching { Desktop.getDesktop().browse(URI("http://127.0.0.1:$port/")) }
         }
     }
 }
