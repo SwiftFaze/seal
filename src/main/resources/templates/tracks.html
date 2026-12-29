@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Tracks', 'tracks', 'Tracks', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <h1>Tracks</h1>
+  <section class="block" th:if="${!#lists.isEmpty(placed)}">
+    <h2>On a project</h2>
+    <div class="lines"><div th:each="view : ${placed}"><th:block th:replace="~{parts :: line(${view})}"></th:block></div></div>
+  </section>
+  <section class="block">
+    <h2>Vault</h2>
+    <p class="hint">Everything else. Nothing in here nags you.</p>
+    <div class="lines"><div th:each="view : ${vault}"><th:block th:replace="~{parts :: line(${view})}"></th:block></div></div>
+    <p th:if="${#lists.isEmpty(vault)}" class="hint">Empty. Tracks appear here when Seal finds them in your Ableton folder.</p>
+    <form class="row" method="post" action="/tracks">
+      <input class="field" name="name" required maxlength="80" aria-label="Track name" placeholder="A track that has no Ableton project">
+      <button>Add track</button>
+    </form>
+  </section>
+</th:block>
+</body>
+</html>

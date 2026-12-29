@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${view.project.name}, 'projects', ${view.project.name}, ~{::content})}">
+<body>
+<th:block th:fragment="content" th:with="p=${view.project},out=${view.project.releasedAt != null},ep=${view.project.kind.name() == 'EP'}">
+  <div class="head">
+    <img class="cover" th:if="${p.coverItemId}" th:src="@{/board/{id}/file(id=${p.coverItemId})}" alt="Cover">
+    <div class="grow">
+      <h1><th:block th:text="${p.name}">EP</th:block> <span class="stamp" th:if="${out}">Released</span><span class="tag" th:if="${p.parked}">Parked</span></h1>
+      <p class="meta" th:text="${p.kind.label + (p.alias != null ? ' · ' + p.alias : '') + (out ? ' · out ' + @fmt.day(p.releasedAt) : ' · due ' + @fmt.day(p.deadline))}"></p>
+      <p th:if="${!out}" class="hint"><strong th:if="${view.standing.pace.behind}">Behind. </strong><th:block th:text="${view.paceLine}"></th:block></p>
+      <p class="hint" th:if="${ep}" th:text="${view.closed + ' of ' + @fmt.count(view.tracks.size(), 'track') + ' closed.'}"></p>
+    </div>
+    <p class="huge" th:text="${view.percent + '%'}">46%</p>
+  </div>
+
+  <section class="block">
+    <div class="row between">
+      <h2 th:text="${ep ? 'Tracks' : 'Track'}">Tracks</h2>
+      <button type="button" class="filled" th:if="${ep and !#lists.isEmpty(playable)}" th:attr="data-queue=${#strings.listJoin(playable, ',')}">Play it through</button>
+    </div>
+    <ol class="lines order" th:attr="data-order=${!out and ep ? '/projects/' + p.id + '/order' : null}">
+      <li th:each="t, i : ${view.tracks}" th:attr="data-id=${t.track.id},draggable=${!out and ep}">
+        <span class="number" th:text="${i.count}">1</span>
+        <div th:replace="~{parts :: line(${t})}"></div>
+        <span class="order-tools" th:if="${!out}">
+          <button type="button" class="quiet" data-move="-1" th:if="${ep}" th:disabled="${i.first}" th:attr="aria-label=${'Move ' + t.track.name + ' up'}">↑</button>
+          <button type="button" class="quiet" data-move="1" th:if="${ep}" th:disabled="${i.last}" th:attr="aria-label=${'Move ' + t.track.name + ' down'}">↓</button>
+          <form method="post" th:action="@{/projects/{p}/tracks/{t}/remove(p=${p.id},t=${t.track.id})}"><button class="quiet" th:attr="aria-label=${'Take ' + t.track.name + ' off'}">Take off</button></form>
+        </span>
+      </li>
+    </ol>
+    <form th:if="${!out and (ep or #lists.isEmpty(view.tracks)) and !#lists.isEmpty(vault)}" class="row" method="post" th:action="@{/projects/{id}/tracks(id=${p.id})}">
+      <select class="field" name="trackId" aria-label="Track to add"><option th:each="t : ${vault}" th:value="${t.id}" th:text="${t.name}"></option></select>
+      <button>Add track</button>
+    </form>
+  </section>
+
+  <section class="block" th:if="${!out}">
+    <h2 th:text="${ep ? 'Then it goes out' : 'Release'}">Release</h2>
+    <div class="steps">
+      <form th:if="${ep}" method="post" th:action="@{/projects/{id}/order-done(id=${p.id})}"><input type="hidden" name="done" th:value="${!p.orderDone}">
+        <button class="step" th:attr="aria-pressed=${p.orderDone}">Track order settled</button></form>
+      <form th:if="${ep}" method="post" th:action="@{/projects/{id}/artwork-done(id=${p.id})}"><input type="hidden" name="done" th:value="${!p.artworkDone}">
+        <button class="step" th:attr="aria-pressed=${p.artworkDone}">Artwork finished</button></form>
+      <form method="post" th:action="@{/projects/{id}/release(id=${p.id})}" data-confirm="Release it? This closes it for good: there is no unlocking a released project."><button class="filled">Release it</button></form>
+    </div>
+  </section>
+
+  <section class="block" th:if="${!#lists.isEmpty(covers) or !#lists.isEmpty(pinned)}">
+    <h2>From the board</h2>
+    <div class="tiles">
+      <figure th:each="item : ${covers}">
+        <img th:src="@{/board/{id}/file(id=${item.id})}" th:alt="${item.title}" loading="lazy">
+        <figcaption><span th:text="${item.title}"></span>
+          <form th:if="${!out and p.coverItemId != item.id}" method="post" th:action="@{/projects/{id}/cover(id=${p.id})}"><input type="hidden" name="itemId" th:value="${item.id}"><button class="quiet">Use as cover</button></form>
+          <span class="tag" th:if="${p.coverItemId == item.id}">Cover</span></figcaption>
+      </figure>
+      <figure th:each="item : ${pinned}">
+        <img th:if="${item.kind.name() == 'IMAGE'}" th:src="@{/board/{id}/file(id=${item.id})}" th:alt="${item.title}" loading="lazy">
+        <figcaption><a href="/board" th:text="${item.title}"></a></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="block" th:if="${!out}">
+    <details><summary>Change or park</summary>
+      <form method="post" class="form" th:action="@{/projects/{id}/describe(id=${p.id})}">
+        <label>Name<input class="field" name="name" required maxlength="80" th:value="${p.name}"></label>
+        <label>Alias<input class="field" name="alias" maxlength="40" th:value="${p.alias}"></label>
+        <label>Release date<input class="field" type="date" name="deadline" required th:value="${p.deadline}"></label>
+        <button>Save</button>
+      </form>
+      <div class="row">
+        <form method="post" th:action="@{/projects/{id}/park(id=${p.id})}"><input type="hidden" name="parked" th:value="${!p.parked}"><button th:text="${p.parked ? 'Take it up again' : 'Park it'}"></button></form>
+        <form method="post" th:action="@{/projects/{id}/delete(id=${p.id})}" data-confirm="Delete this project? Its tracks, notes and versions stay, back in the vault."><button>Delete project</button></form>
+      </div>
+    </details>
+  </section>
+</th:block>
+</body>
+</html>

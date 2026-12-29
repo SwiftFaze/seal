@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- The stages of a track as one strip, each as wide as what it is worth. -->
+<div class="strip" th:fragment="strip(view)" th:classappend="${view.track.locked} ? 'closed'" role="img"
+     th:attr="aria-label=${view.percent + '%, ' + view.now}">
+  <span th:each="cell : ${view.cells}" class="cell" th:classappend="${cell.current} ? 'current'" th:title="${cell.label}"
+        th:style="'flex-grow:' + ${cell.weight}"><i th:style="'width:' + ${cell.filled} + '%'"></i></span>
+</div>
+
+<button type="button" class="play" th:fragment="play(id, name)" th:attr="data-play=${id},aria-label=${'Play ' + name}">Play</button>
+
+<!-- One track of a project or list. -->
+<div class="track-line" th:fragment="line(view)">
+  <div class="track-name">
+    <a th:href="@{/tracks/{id}(id=${view.track.id})}" th:text="${view.track.name}">AB12</a>
+    <span class="stamp" th:if="${view.track.locked}">Closed</span>
+    <span class="tag" th:if="${view.track.focused and !view.track.locked}">In focus</span>
+    <span class="meta" th:if="${view.track.alias}" th:text="${view.track.alias}">Side A</span>
+  </div>
+  <div class="track-strip"><div th:replace="~{parts :: strip(${view})}"></div></div>
+  <span class="percent" th:text="${view.percent + '%'}">54%</span>
+  <span class="meta track-now" th:text="${view.now}">Polish</span>
+  <span class="track-play"><th:block th:if="${view.latest}"><th:block th:replace="~{parts :: play(${view.latest.id}, ${view.track.name})}"></th:block></th:block></span>
+</div>
+
+<!-- One written line. "ticks" is whether it can be done. -->
+<li class="note" th:fragment="note(note, versionNames, ticks)" th:classappend="${note.done} ? 'done'">
+  <form th:if="${ticks}" method="post" th:action="@{/tracks/{t}/notes/{n}/done(t=${note.trackId},n=${note.id})}">
+    <input type="hidden" name="done" th:value="${!note.done}">
+    <button class="tick" th:attr="aria-pressed=${note.done},aria-label=${(note.done ? 'Not done: ' : 'Done: ') + note.body}"></button>
+  </form>
+  <button type="button" class="moment" th:if="${note.atSeconds != null and note.versionId != null}"
+          th:attr="data-play=${note.versionId},data-at=${note.atSeconds}" th:text="${@fmt.length(note.atSeconds)}">1:42</button>
+  <div class="note-body">
+    <p th:text="${note.body}">Snare too loud</p>
+    <span class="meta"><th:block th:if="${note.versionId != null and versionNames[note.versionId] != null}" th:text="${versionNames[note.versionId] + ' · '}"></th:block><th:block th:text="${@fmt.day(note.createdAt)}"></th:block></span>
+  </div>
+  <form th:if="${note.kind.name() == 'NOTE'}" method="post" th:action="@{/tracks/{t}/notes/{n}/kind(t=${note.trackId},n=${note.id})}">
+    <input type="hidden" name="kind" value="TODO"><button class="quiet">Make a to-do</button>
+  </form>
+  <form th:if="${note.kind.name() == 'TODO' and !note.done}" method="post" th:action="@{/tracks/{t}/notes/{n}/kind(t=${note.trackId},n=${note.id})}">
+    <input type="hidden" name="kind" value="AFTER_RELEASE"><button class="quiet">After release</button>
+  </form>
+  <form method="post" th:action="@{/tracks/{t}/notes/{n}/delete(t=${note.trackId},n=${note.id})}">
+    <button class="quiet" th:attr="aria-label=${'Delete: ' + note.body}">Delete</button>
+  </form>
+</li>
+
+<!-- What a board item can be pinned to; "pin" is the current choice. -->
+<th:block th:fragment="pins(pin)">
+  <option value="">Nothing</option>
+  <option th:each="o : ${openProjects}" th:value="${'project-' + o.id}" th:text="${o.name}" th:selected="${pin == 'project-' + o.id}"></option>
+  <option th:each="t : ${tracks}" th:value="${'track-' + t.id}" th:text="${t.name}" th:selected="${pin == 'track-' + t.id}"></option>
+</th:block>
+</body>
+</html>

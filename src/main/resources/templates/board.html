@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Board', 'board', 'Board', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <h1>Board</h1>
+  <section class="block adders">
+    <form class="form" method="post" action="/board/links">
+      <h2>Add a YouTube, SoundCloud or other link</h2>
+      <label>Address<input class="field" name="url" type="url" required placeholder="https://"></label>
+      <label>Title<input class="field" name="title" maxlength="120"></label>
+      <label>Pin to<select class="field" name="pin"><th:block th:replace="~{parts :: pins('')}"></th:block></select></label>
+      <button class="filled">Add link</button>
+    </form>
+    <form class="form" method="post" action="/board/files" enctype="multipart/form-data" hx-encoding="multipart/form-data">
+      <h2>Add an image or a sound</h2>
+      <label>File<input class="field" type="file" name="file" required accept="image/png,image/jpeg,image/gif,image/webp,audio/*"></label>
+      <label>Title<input class="field" name="title" maxlength="120"></label>
+      <label>Pin to<select class="field" name="pin"><th:block th:replace="~{parts :: pins('')}"></th:block></select></label>
+      <button class="filled">Add file</button>
+    </form>
+  </section>
+  <div class="tiles wide">
+    <figure th:each="p : ${items}">
+      <img th:if="${p.item.kind.name() == 'IMAGE'}" th:src="@{/board/{id}/file(id=${p.item.id})}" th:alt="${p.item.title}" loading="lazy">
+      <audio th:if="${p.item.kind.name() == 'AUDIO'}" controls preload="none" th:src="@{/board/{id}/file(id=${p.item.id})}"></audio>
+      <button type="button" class="embed" th:if="${p.embed}" th:attr="data-embed=${p.embed},data-title=${p.item.title}">Load player</button>
+      <figcaption>
+        <a th:if="${p.item.url}" th:href="${p.item.url}" hx-boost="false" target="_blank" rel="noopener noreferrer" th:text="${p.item.title}"></a><span th:unless="${p.item.url}" th:text="${p.item.title}"></span>
+        <details><summary>Pin or delete</summary>
+          <form class="form" method="post" th:action="@{/board/{id}/pin(id=${p.item.id})}">
+            <label>Pin to<select class="field" name="pin"><th:block th:replace="~{parts :: pins(${p.pin})}"></th:block></select></label>
+            <label class="check" th:if="${p.item.kind.name() == 'IMAGE'}"><input type="checkbox" name="cover" value="true" th:checked="${p.item.cover}"> Could be the cover</label>
+            <button>Save</button>
+          </form>
+          <form method="post" th:action="@{/board/{id}/delete(id=${p.item.id})}" data-confirm="Delete this from the board?"><button class="quiet">Delete</button></form>
+        </details>
+      </figcaption>
+    </figure>
+  </div>
+  <p class="hint" th:if="${#lists.isEmpty(items)}">Empty. Put up what this record should sound and look like.</p>
+</th:block>
+</body>
+</html>

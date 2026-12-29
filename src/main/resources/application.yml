@@ -1,0 +1,22 @@
+server:
+  # Seal has no login, so it only ever listens on this computer.
+  address: 127.0.0.1
+  port: 4747
+  servlet:
+    session:
+      tracking-modes: cookie
+
+seal:
+  data: ./data
+
+spring:
+  application:
+    name: seal
+  task:
+    scheduling:
+      pool:
+        size: 1
+  servlet:
+    multipart:
+      max-file-size: 600MB
+      max-request-size: 601MB
