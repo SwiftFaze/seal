@@ -279,60 +279,8 @@
     if (list) sendOrder(list);
   });
 
-  // ---- Kanban: dropping a card on a column moves the track to that stage
+  // ---- Editing is a class on <body>, which htmx never swaps, so it survives a saved form.
 
-  var card = null;
-
-  function columnUnder(event) {
-    var column = card && event.target.closest ? event.target.closest('.column') : null;
-    return column && column !== card.closest('.column') ? column : null;
-  }
-
-  function mark(column) {
-    document.querySelectorAll('.column.over').forEach(function (old) { if (old !== column) old.classList.remove('over'); });
-    if (column) column.classList.add('over');
-  }
-
-  document.addEventListener('dragstart', function (event) {
-    card = event.target.closest ? event.target.closest('.card[draggable="true"]') : null;
-    if (!card) return;
-    card.classList.add('dragged');
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', card.dataset.name);
-  });
-
-  document.addEventListener('dragover', function (event) {
-    if (!card) return;
-    var column = columnUnder(event);
-    mark(column);
-    if (column) event.preventDefault();
-  });
-
-  document.addEventListener('drop', function (event) {
-    var column = columnUnder(event);
-    if (!column) return;
-    event.preventDefault();
-    var stage = column.dataset.stage;
-    var release = column.dataset.release;
-    var question = release
-      ? 'Release ' + card.dataset.name + '? This closes it for good.'
-      : 'Close ' + card.dataset.name + '? From then on it counts as released, and reopening it takes a reason.';
-    if (!stage && !window.confirm(question)) return;
-    window.htmx.ajax('POST', release ? '/projects/' + release + '/release' : '/tracks/' + card.dataset.id + '/move', {
-      source: column, target: '#page', select: '#page', swap: 'outerHTML', values: stage ? { stage: stage } : {}
-    });
-  });
-
-  document.addEventListener('dragend', function () {
-    if (!card) return;
-    card.classList.remove('dragged');
-    card = null;
-    mark(null);
-  });
-
-  // ---- View and edit. Both live on <body>, which htmx never swaps, so they survive a saved form.
-
-  var VIEW = 'seal.view';
   var editedPage = null;
 
   function setEditing(on) {
@@ -340,24 +288,8 @@
     document.body.classList.toggle('editing', on);
   }
 
-  function setView(name) {
-    document.body.classList.toggle('as-kanban', name === 'kanban');
-    try { localStorage.setItem(VIEW, name); } catch (e) { /* this page only */ }
-    showView();
-  }
-
-  function showView() {
-    var name = document.body.classList.contains('as-kanban') ? 'kanban' : 'list';
-    document.querySelectorAll('[data-view]').forEach(function (button) {
-      button.setAttribute('aria-pressed', String(button.dataset.view === name));
-    });
-  }
-
-  try { document.body.classList.toggle('as-kanban', localStorage.getItem(VIEW) === 'kanban'); } catch (e) { /* a list */ }
-  showView();
   document.addEventListener('htmx:afterSettle', function () {
     if (editedPage && editedPage !== window.location.pathname) setEditing(false);
-    showView();
   });
 
   // ---- Everything clickable
@@ -368,8 +300,6 @@
     var data = button.dataset;
     if (data.edit !== undefined) {
       setEditing(!document.body.classList.contains('editing'));
-    } else if (data.view) {
-      setView(data.view);
     } else if (data.queue) {
       queue = data.queue.split(',');
       play(queue[0], 0);

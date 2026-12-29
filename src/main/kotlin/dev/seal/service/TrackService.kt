@@ -72,44 +72,6 @@ class TrackService(
         }
     }
 
-    /**
-     * Moves a track to [target] on the kanban: the stages before it are done, it and the ones after are not. Without a
-     * target the track goes to the last column, which closes it.
-     */
-    @Transactional
-    fun move(
-        id: Long,
-        target: Stage?,
-    ) {
-        val track = open(id)
-        val kind = kindOf(track)
-        if (target == Progress.column(track, kind)) return
-        val stages = Stage.of(kind)
-        val done = if (target == null) stages else stages.takeWhile { it != target }
-        if (Stage.POLISH in done) checkPolished(track)
-        stages.forEach { stage ->
-            if (stage == target) reopenStage(track, stage) else setStage(id, stage, stage in done)
-        }
-        if (target == null) lock(id)
-    }
-
-    private fun checkPolished(track: Track) {
-        val open = notes.ofTrack(track.id).count { it.kind == NoteKind.FIX && !it.done }
-        if (open > 0) throw RuleBroken("${track.name} can't go past Polish: $open ${if (open == 1) "fix" else "fixes"} still open.")
-    }
-
-    /** Going back to the arrangement opens its last section only, so the others keep their ticks. */
-    private fun reopenStage(
-        track: Track,
-        stage: Stage,
-    ) {
-        if (stage != Stage.ARRANGEMENT || track.sections.isEmpty()) {
-            tracks.setStage(track.id, stage, false)
-        } else if (track.sections.all { it.done }) {
-            tracks.setSection(track.id, track.sections.last().id, false)
-        }
-    }
-
     fun setSection(
         id: Long,
         sectionId: Long,

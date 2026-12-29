@@ -47,20 +47,19 @@
     <div>
       <section class="block" th:if="${!t.locked}">
         <h2>Stages</h2>
-        <p class="stage-line v"><span th:each="cell : ${view.cells}" th:classappend="${cell.current} ? 'current' : (${cell.done} ? 'done')" th:text="${cell.label + (cell.current and cell.stage.name() == 'ARRANGEMENT' and !#lists.isEmpty(t.sections) ? ' ' + sectionsDone + '/' + #lists.size(t.sections) : '')}">Idea</span></p>
-        <div class="stages e">
+        <div class="stages">
           <form th:each="cell : ${view.cells}" method="post" th:action="@{/tracks/{id}/stage(id=${t.id})}">
             <input type="hidden" name="stage" th:value="${cell.stage}"><input type="hidden" name="done" th:value="${!cell.done}">
-            <button class="step" th:classappend="${cell.current} ? 'current'" th:attr="aria-pressed=${cell.done}"><span th:text="${cell.label}"></span><span class="worth" th:text="${cell.weight + '%'}"></span></button>
+            <button class="step" th:classappend="${cell.current} ? 'current'" th:attr="aria-pressed=${cell.done}"><span th:text="${cell.label}"></span><span class="worth e" th:text="${cell.weight + '%'}"></span></button>
           </form>
         </div>
-        <h3 class="under e" th:if="${!#lists.isEmpty(t.sections)}">Arrangement</h3>
-        <ul class="sections e">
+        <h3 class="under" th:if="${!#lists.isEmpty(t.sections)}">Arrangement</h3>
+        <ul class="sections">
           <li th:each="s : ${t.sections}">
             <form method="post" th:action="@{/tracks/{id}/sections/{s}(id=${t.id},s=${s.id})}"><input type="hidden" name="done" th:value="${!s.done}"><button class="step" th:attr="aria-pressed=${s.done}" th:text="${s.name}">Intro</button></form>
-            <form method="post" th:action="@{/tracks/{id}/sections/{s}/delete(id=${t.id},s=${s.id})}"><button class="quiet" th:attr="aria-label=${'Remove section ' + s.name}">✕</button></form>
+            <form class="e" method="post" th:action="@{/tracks/{id}/sections/{s}/delete(id=${t.id},s=${s.id})}"><button class="quiet" th:attr="aria-label=${'Remove section ' + s.name}">✕</button></form>
           </li>
-          <li><form class="row" method="post" th:action="@{/tracks/{id}/sections(id=${t.id})}"><input class="field short" name="name" required maxlength="30" aria-label="New section" placeholder="Section"><button>Add</button></form></li>
+          <li class="e"><form class="row" method="post" th:action="@{/tracks/{id}/sections(id=${t.id})}"><input class="field short" name="name" required maxlength="30" aria-label="New section" placeholder="Section"><button>Add</button></form></li>
         </ul>
       </section>
 

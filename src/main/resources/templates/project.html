@@ -16,23 +16,8 @@
 
   <section class="block">
     <div class="row between">
-      <div class="switch" role="group" aria-label="View">
-        <button type="button" data-view="list" aria-pressed="true">List</button>
-        <button type="button" data-view="kanban" aria-pressed="false">Kanban</button>
-      </div>
+      <h2 th:text="${ep ? 'Tracks' : 'Track'}">Tracks</h2>
       <button type="button" class="filled" th:if="${ep and !#lists.isEmpty(playable)}" th:attr="data-queue=${#strings.listJoin(playable, ',')}">Play it through</button>
-    </div>
-    <div class="kanban">
-      <section class="column" th:each="col : ${view.columns}" th:attr="data-stage=${col.stage},data-release=${!ep and col.stage == null ? p.id : null},data-label=${col.label}">
-        <h2><span th:text="${col.label}">Mix</span> <span class="meta" th:if="${!#lists.isEmpty(col.tracks)}" th:text="${#lists.size(col.tracks)}">1</span></h2>
-        <article class="card" th:each="c : ${col.tracks}" th:classappend="${c.track.locked} ? 'closed'" th:attr="data-id=${c.track.id},data-name=${c.track.name},draggable=${!c.track.locked and !out}">
-          <a th:href="@{/tracks/{id}(id=${c.track.id})}" draggable="false" th:text="${c.track.name}">AB12</a>
-          <span class="meta" th:if="${col.stage != null and col.stage.name() == 'ARRANGEMENT' and !#lists.isEmpty(c.track.sections)}" th:text="${c.sectionsDone + ' of ' + #lists.size(c.track.sections) + ' sections'}"></span>
-          <span class="meta" th:if="${c.now.startsWith('Ready')}" th:text="${c.now}"></span>
-          <span class="tag" th:if="${c.track.focused and !c.track.locked}">In focus</span>
-          <th:block th:if="${c.latest}"><button th:replace="~{parts :: play(${c.latest.id}, ${c.track.name})}"></button></th:block>
-        </article>
-      </section>
     </div>
     <ol class="lines order" th:attr="data-order=${!out and ep ? '/projects/' + p.id + '/order' : null}">
       <li th:each="t, i : ${view.tracks}" th:attr="data-id=${t.track.id},draggable=${!out and ep}">

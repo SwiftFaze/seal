@@ -421,35 +421,6 @@ body:not(.editing) .e, body.editing .v { display: none !important; }
 .title { margin-bottom: 1rem; }
 .stage-line { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; color: var(--text-3); }
 .stage-line .done { color: var(--text); }
-.stage-line .current { color: var(--text); font-weight: 700; text-decoration: underline; text-underline-offset: 0.35em; }
-
-.switch { display: flex; }
-.switch button + button { margin-left: -1px; }
-.switch [aria-pressed="true"] { background: var(--text); color: var(--ground); }
-
-body.as-kanban .order, body:not(.as-kanban) .kanban { display: none; }
-.kanban {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(10rem, 1fr);
-  gap: 1px;
-  min-height: 24rem;
-  overflow-x: auto;
-  border: 1px solid var(--line);
-  background: var(--line);
-}
-.column { display: flex; flex-direction: column; gap: 0.625rem; padding: 0.75rem; background: var(--ground); }
-.column.over { background: var(--raised); outline: 2px solid var(--cyan); outline-offset: -2px; }
-.column h2 { display: flex; justify-content: space-between; font-size: 0.9375rem; }
-.card { display: grid; justify-items: start; gap: 0.5rem; padding: 0.75rem; border: 1px solid var(--line-strong); background: var(--raised); }
-.card[draggable="true"] { cursor: grab; }
-.card.closed { border-color: var(--red); }
-.card.dragged { opacity: 0.5; }
-.card > a { font-weight: 700; font-size: 1.0625rem; text-decoration: none; overflow-wrap: anywhere; }
-.card > a:hover { text-decoration: underline; }
-.card .play { min-height: 2rem; }
-
-/* ---- Listening -------------------------------------------------------------------------- */
 
 .listen { padding-bottom: 1.5rem; }
 .listen > * + * { margin-top: 0.75rem; }

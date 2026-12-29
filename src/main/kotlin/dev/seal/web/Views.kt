@@ -33,9 +33,7 @@ data class TrackView(
     /** The set was saved after the last export, so what plays is not what is in Live. */
     val stale: Boolean,
     val next: List<Note>,
-) {
-    val sectionsDone get() = track.sections.count { it.done }
-}
+)
 
 /** A note's place on the waveform of the version it was written about. */
 data class NotePin(
@@ -46,13 +44,6 @@ data class NotePin(
     val style: String,
 )
 
-/** One column of a project's kanban; the last one, for closed tracks, has no stage. */
-data class Column(
-    val label: String,
-    val stage: Stage?,
-    val tracks: List<TrackView>,
-)
-
 data class ProjectView(
     val standing: Standing,
     val tracks: List<TrackView>,
@@ -61,15 +52,6 @@ data class ProjectView(
     val project get() = standing.project
     val percent get() = standing.percent
     val closed get() = tracks.count { it.track.locked }
-
-    val columns: List<Column> get() {
-        val (done, open) = tracks.partition { it.track.locked }
-        val stages =
-            Stage.of(project.kind).map { stage ->
-                Column(stage.label, stage, open.filter { Progress.column(it.track, project.kind) == stage })
-            }
-        return stages + Column(if (project.kind == ProjectKind.EP) "Closed" else "Released", null, done)
-    }
 }
 
 @Component

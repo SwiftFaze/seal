@@ -1,8 +1,6 @@
 package dev.seal
 
 import dev.seal.domain.NoteKind
-import dev.seal.domain.Progress
-import dev.seal.domain.ProjectKind
 import dev.seal.domain.Stage
 import dev.seal.service.NudgeService
 import dev.seal.service.ProjectService
@@ -99,40 +97,6 @@ class FinishingTest : SealTest() {
         fixes.drop(1).forEach { submit("/tracks/$id/notes/${it.id}/done", "done" to true) }
         submit("/tracks/$id/notes/${fixes.first().id}/delete")
         assertNull(submit("/tracks/$id/stage", "stage" to "POLISH", "done" to true))
-    }
-
-    @Test
-    fun `a card moves along the kanban and back`() {
-        val id = newTrack("One")
-        val ep = newProject("Record", "EP", id)
-        assertNull(submit("/tracks/$id/move", "stage" to "MIX"))
-        var track = assertNotNull(tracks.find(id))
-        assertEquals(Stage.MIX, Progress.column(track, ProjectKind.EP))
-        assertTrue(track.sections.all { it.done })
-        submit("/tracks/$id/move", "stage" to "ARRANGEMENT")
-        track = assertNotNull(tracks.find(id))
-        assertEquals(setOf(Stage.IDEA, Stage.BUILD), track.stages)
-        assertEquals(4, track.sections.count { it.done })
-        submit("/tracks/$id/move", "stage" to "ARRANGEMENT")
-        assertEquals(track, tracks.find(id))
-        submit("/tracks/$id/move", "stage" to "IDEA")
-        assertEquals(0, Progress.ofTrack(assertNotNull(tracks.find(id)), ProjectKind.EP))
-        assertNull(submit("/tracks/$id/move"))
-        assertTrue(assertNotNull(tracks.find(id)).locked)
-        assertContains(assertNotNull(submit("/tracks/$id/move", "stage" to "MIX")), "is closed")
-        assertContains(page("/projects/$ep"), "data-label=\"Closed\"")
-    }
-
-    @Test
-    fun `open fixes hold a card in polish`() {
-        val id = newTrack("One")
-        newProject("Record", "EP", id)
-        submit("/tracks/$id/move", "stage" to "POLISH")
-        repeat(2) { submit("/tracks/$id/notes", "kind" to "FIX", "body" to "Fix $it") }
-        assertEquals("One can't go past Polish: 2 fixes still open.", submit("/tracks/$id/move", "stage" to "MIX"))
-        assertNotNull(submit("/tracks/$id/move"))
-        assertEquals(Stage.POLISH, Progress.column(assertNotNull(tracks.find(id)), ProjectKind.EP))
-        assertNull(submit("/tracks/$id/move", "stage" to "BUILD"))
     }
 
     @Test
