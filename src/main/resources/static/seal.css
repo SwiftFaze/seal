@@ -457,6 +457,7 @@ h1 a:hover, h2 a:hover, h3 a:hover, .track-name a:hover { text-decoration: under
 .deck-name { width: 12rem; min-width: 0; }
 .deck-name > * { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .deck-name a { font-weight: 600; text-decoration: none; }
+.deck-name a:hover { text-decoration: underline; }
 .deck .wave { flex: 1; min-width: 0; }
 #deck-volume { width: 6rem; }
 

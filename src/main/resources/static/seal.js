@@ -129,7 +129,7 @@
     load(id).then(function (data) {
       if (shownId() !== id) return;
       $('deck-title').textContent = data.track;
-      $('deck-title').href = data.trackId ? '/tracks/' + data.trackId : '/unsorted';
+      $('deck-title').href = data.trackId ? '/tracks/' + data.trackId + '?version=' + id : '/unsorted';
       $('deck-file').textContent = data.fileName;
       $('deck-length').textContent = clock(data.seconds);
       var at = queue.indexOf(playing);
@@ -332,6 +332,12 @@
     button.replaceWith(frame);
   }
 
+  // htmx reads a boosted link's address once, but this one changes with what plays, so it asks for the page itself.
+  $('deck-title').addEventListener('click', function (event) {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    window.htmx.ajax('GET', this.getAttribute('href'), { source: this, target: '#page', select: '#page', swap: 'outerHTML' });
+  });
   $('deck-play').addEventListener('click', function () { toggle(); });
   $('deck-close').addEventListener('click', close);
   $('deck-previous').addEventListener('click', function () { step(-1); });
