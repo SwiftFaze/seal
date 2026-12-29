@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Tracks', 'tracks', 'Tracks', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="row between title"><h1>Tracks</h1><button type="button" class="filled" data-open="new-track">Add track</button></div>
+  <section class="block" th:if="${!#lists.isEmpty(placed)}">
+    <h2>On a project</h2>
+    <div class="lines"><div th:each="view : ${placed}"><th:block th:replace="~{parts :: line(${view})}"></th:block></div></div>
+  </section>
+  <section class="block">
+    <h2>Vault</h2>
+    <p class="hint">Everything else. Nothing in here nags you.</p>
+    <div class="lines"><div th:each="view : ${vault}"><th:block th:replace="~{parts :: line(${view})}"></th:block></div></div>
+    <p th:if="${#lists.isEmpty(vault)}" class="hint">Empty. Tracks appear here when Seal finds them in your Ableton folder.</p>
+  </section>
+  <dialog id="new-track" aria-labelledby="new-track-title">
+  <form class="form stacked" method="post" action="/tracks">
+    <h2 id="new-track-title">Add a track</h2>
+    <p class="hint">Seal finds tracks in your Ableton folder by itself. Add one here if it has no project there.</p>
+    <label>Name<input class="field" name="name" required maxlength="80" autofocus></label>
+    <p class="problem" role="alert" hidden></p>
+    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Add track</button></div>
+  </form>
+  </dialog>
+</th:block>
+</body>
+</html>

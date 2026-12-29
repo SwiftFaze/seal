@@ -1,3 +1,67 @@
 # Seal
 
-Finish the record. A local app that tracks Ableton projects until they are closed.
+Finish the record. Seal is a small web app that runs on your own Windows PC, watches your Ableton projects and
+exports, and pushes you to *close* tracks instead of polishing them forever.
+
+A released single is safe, because you can't touch it any more. A track on an unfinished EP never is. Seal gives it the
+same cut-off early: once a track's stages are done you close it, and from then on it counts as released.
+
+## What it does
+
+- **Watches your folders.** Every 10 minutes it looks at the names and dates of your Ableton sets to see what you worked
+  on, and picks up new WAVs from your exports folder. It never opens or changes a set.
+- **Keeps every version.** Each export is copied, so exporting over `track.wav` doesn't lose the old one. Play any of
+  them, or compare two at the same moment.
+- **Knows which track a file is.** `AB12-fixed.wav` and `AB122.wav` belong to `AB12 Project`. Anything unclear waits under
+  *Unsorted*.
+- **Notes on the waveform.** Pin a note or a to-do to a moment. To-dos stay with the track from one export to the next.
+- **Stages that add up to a percentage**, with a polish list that ends at five fixes.
+- **Pages open clean.** *Edit* brings out the controls; playing, comparing, ticking
+  stages and to-dos, writing notes, and adding projects, tracks and inspiration don't need it.
+- **Closing.** Reopening a closed track takes a written reason, and Seal notices when you save one in Live anyway. Ideas
+  that come too late go under *After release*.
+- **One EP and one single at a time**, and at most two EP tracks in focus. Everything else is in the vault, where nothing
+  nags you.
+- **Pace.** Where a steady pace would be today, and, after two weeks, the date you're really heading for.
+- **A Sunday check-in.** You commit to one thing, and on Sunday you answer for it, next to what your files say.
+- **A board** for images, YouTube and SoundCloud links and sounds, which can be pinned to a track or used as the cover.
+
+## Install
+
+You need Windows and a JDK, version 21 or newer.
+
+```powershell
+git clone https://github.com/SwiftFaze/seal.git
+cd seal
+powershell -ExecutionPolicy Bypass -File scripts\install.ps1
+```
+
+This builds Seal, puts it in `%LOCALAPPDATA%\Seal`, adds it to the Start menu, and starts it with Windows (leave that out
+with `-NoAutostart`). Open <http://127.0.0.1:4747> and choose your three folders. Run the script again to update.
+
+To turn Seal off, right-click its red icon by the clock and choose **Quit**. `install.ps1 -Uninstall` removes the app and
+keeps your data.
+
+## Where things are
+
+| What | Where |
+|---|---|
+| Database | `%LOCALAPPDATA%\Seal\data\seal.db` |
+| Copies of your exports, board files, 14 daily copies of the database | the library folder you choose |
+| Log | `%LOCALAPPDATA%\Seal\seal.log` |
+
+The library is not a backup if it sits on the same drive as your music.
+
+Seal has no login. It listens on `127.0.0.1` only and refuses requests that come from other websites. Don't put it behind
+a proxy or on a network as it is.
+
+## Develop
+
+```
+./mvnw spring-boot:run     # uses ./data
+./mvnw verify              # tests, coverage, detekt and ktlint
+```
+
+Kotlin, Spring Boot, Thymeleaf with htmx, and SQLite. `domain` holds the rules and knows no framework, `store` the SQL,
+`service` the use cases, `web` the pages. The look and the player come from
+[Starve](https://github.com/SwiftFaze/Starve). Fonts are under the SIL Open Font License (`static/fonts/OFL*.txt`).

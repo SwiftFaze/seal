@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Projects', 'projects', 'Projects', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="row between title"><h1>Projects</h1><button type="button" class="filled" data-open="new-project">New project</button></div>
+  <section class="block" th:each="p : ${projects}">
+    <div class="row between">
+      <h2><a th:href="@{/projects/{id}(id=${p.project.id})}" th:text="${p.project.name}">EP</a>
+        <span class="stamp" th:if="${p.project.releasedAt}">Released</span><span class="tag" th:if="${p.project.parked}">Parked</span></h2>
+      <p class="big" th:text="${p.percent + '%'}">46%</p>
+    </div>
+    <p class="meta" th:text="${p.project.kind.label + ' · ' + @fmt.count(p.tracks.size(), 'track') + (p.project.releasedAt != null ? ' · out ' + @fmt.day(p.project.releasedAt) : ' · due ' + @fmt.day(p.project.deadline))}"></p>
+  </section>
+  <p class="hint" th:if="${#lists.isEmpty(projects)}">No projects yet. Start one for the EP or single you want to finish.</p>
+  <dialog th:replace="~{parts :: newProject(${epRunning})}"></dialog>
+</th:block>
+</body>
+</html>

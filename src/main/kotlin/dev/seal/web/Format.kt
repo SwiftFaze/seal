@@ -1,0 +1,50 @@
+package dev.seal.web
+
+import org.springframework.stereotype.Component
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
+import java.util.Locale
+
+/** How dates, lengths and counts read on the page; templates call it as `@fmt`. */
+@Component("fmt")
+class Format(
+    private val clock: Clock,
+) {
+    fun length(seconds: Double): String {
+        val whole = seconds.toInt()
+        return "%d:%02d".format(whole / MINUTE, whole % MINUTE)
+    }
+
+    fun day(day: LocalDate): String = day.format(if (day.year == LocalDate.now(clock).year) SHORT else LONG)
+
+    fun day(time: LocalDateTime): String = day(time.toLocalDate())
+
+    fun time(time: LocalDateTime): String = "${day(time)}, ${time.format(HOUR)}"
+
+    fun ago(time: LocalDateTime?): String {
+        if (time == null) return "never"
+        return when (val days = ChronoUnit.DAYS.between(time.toLocalDate(), LocalDate.now(clock))) {
+            0L -> "today"
+            1L -> "yesterday"
+            in 2L..<TWO_MONTHS -> "$days days ago"
+            else -> "${days / MONTH} months ago"
+        }
+    }
+
+    fun count(
+        number: Number,
+        one: String,
+    ): String = if (number.toLong() == 1L) "1 $one" else "$number ${one}s"
+
+    private companion object {
+        const val MINUTE = 60
+        const val MONTH = 30L
+        const val TWO_MONTHS = 60L
+        val SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+        val LONG: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
+        val HOUR: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)
+    }
+}

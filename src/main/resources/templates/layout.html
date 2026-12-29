@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, here, obi, content)">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="htmx-config" content='{"historyCacheSize": 0, "scrollIntoViewOnBoost": false, "includeIndicatorStyles": false, "allowEval": false}'>
+  <title th:text="${title + ' · Seal'}">Seal</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/seal.css">
+  <script src="/theme.js"></script>
+  <script src="/htmx.min.js" defer></script>
+  <script src="/seal.js" defer></script>
+</head>
+<!-- Every link and form swaps #page only. The deck sits outside it, so what plays keeps playing. -->
+<body hx-boost="true" hx-target="#page" hx-select="#page" hx-swap="outerHTML">
+<div id="page" hx-history-elt>
+  <header class="bar">
+    <a class="wordmark" href="/">Seal</a>
+    <nav aria-label="Pages">
+      <a href="/" th:attr="aria-current=${here == 'now'} ? 'page'">Now</a>
+      <a href="/projects" th:attr="aria-current=${here == 'projects'} ? 'page'">Projects</a>
+      <a href="/tracks" th:attr="aria-current=${here == 'tracks'} ? 'page'">Tracks</a>
+      <a href="/board" th:attr="aria-current=${here == 'board'} ? 'page'">Board</a>
+      <a href="/unsorted" th:if="${bar != null and bar.unsorted > 0}" th:attr="aria-current=${here == 'unsorted'} ? 'page'">Unsorted <span class="tally" th:text="${bar.unsorted}">3</span></a>
+    </nav>
+    <a class="end" href="/settings" th:attr="aria-current=${here == 'settings'} ? 'page'">Settings</a>
+  </header>
+  <div class="sleeve">
+    <aside class="obi">
+      <p class="obi-name" th:text="${obi}">EP</p>
+      <button type="button" class="theme-switch" aria-label="Switch theme" title="Switch theme"></button>
+    </aside>
+    <main class="sheet">
+      <p class="message problem" role="alert" th:if="${problem}" th:text="${problem}">No.</p>
+      <p class="message" role="status" th:if="${said}" th:text="${said}">Yes.</p>
+      <th:block th:replace="${content}"></th:block>
+    </main>
+  </div>
+</div>
+<section id="deck" class="deck" aria-label="Player" hidden>
+  <div class="deck-buttons">
+    <button type="button" id="deck-previous" aria-label="Previous track" hidden>◀◀</button>
+    <button type="button" id="deck-play" aria-label="Pause">Pause</button>
+    <button type="button" id="deck-next" aria-label="Next track" hidden>▶▶</button>
+  </div>
+  <div class="deck-name">
+    <a id="deck-title" href="/" hx-boost="false" hx-push-url="true">Track</a>
+    <span id="deck-file" class="meta"></span>
+  </div>
+  <span id="deck-time" class="meta">0:00</span>
+  <canvas id="deck-wave" class="wave" tabindex="0" role="slider" aria-label="Position" aria-valuemin="0"></canvas>
+  <span id="deck-length" class="meta">0:00</span>
+  <div class="deck-compare" id="deck-compare" hidden>
+    <button type="button" id="deck-a" aria-pressed="true">A</button>
+    <button type="button" id="deck-b" aria-pressed="false">B</button>
+  </div>
+  <input type="range" id="deck-volume" min="0" max="1" step="0.01" value="1" aria-label="Volume">
+  <button type="button" id="deck-close" aria-label="Close player">✕</button>
+  <audio id="audio-a" preload="auto"></audio>
+  <audio id="audio-b" preload="auto" muted></audio>
+</section>
+</body>
+</html>

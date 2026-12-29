@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Unsorted', 'unsorted', 'Unsorted', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <h1>Unsorted</h1>
+  <p class="hint">Exports whose name doesn't say which track they are. Sort one once and the next export with that name follows it.</p>
+  <ul class="plain inbox">
+    <li th:each="v : ${versions}">
+      <button th:replace="~{parts :: play(${v.id}, ${v.fileName})}"></button>
+      <div class="grow"><strong th:text="${v.fileName}">take3.wav</strong><br><span class="meta" th:text="${@fmt.time(v.exportedAt) + ' · ' + @fmt.length(v.seconds)}"></span></div>
+      <form class="row" method="post" th:action="@{/versions/{id}/assign(id=${v.id})}">
+        <select class="field" name="trackId" required th:attr="aria-label=${'Track for ' + v.fileName}"><option value="">Which track?</option><option th:each="t : ${tracks}" th:value="${t.id}" th:text="${t.name}"></option></select>
+        <button class="filled">Sort</button>
+      </form>
+      <form method="post" th:action="@{/versions/{id}/new-track(id=${v.id})}"><button>New track</button></form>
+      <form method="post" th:action="@{/versions/{id}/dismiss(id=${v.id})}"><button class="quiet">Hide</button></form>
+    </li>
+  </ul>
+  <p class="promise" th:if="${#lists.isEmpty(versions)}">All sorted.</p>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${view.track.name}, 'tracks', ${view.track.name}, ~{::content})}">
+<body>
+<th:block th:fragment="content" th:with="t=${view.track},ep=${project != null and project.kind.name() == 'EP'}">
+  <div class="head">
+    <div class="grow">
+      <h1><th:block th:text="${t.name}">AB12</th:block> <span class="stamp" th:if="${t.locked}">Closed</span><span class="tag" th:if="${t.focused and !t.locked}">In focus</span></h1>
+      <p class="meta"><a th:if="${project}" th:href="@{/projects/{id}(id=${project.id})}" th:text="${project.name}"></a><th:block th:if="${project == null}">In the vault</th:block><th:block th:text="${(t.alias != null ? ' · ' + t.alias : '') + ' · saved ' + @fmt.ago(t.lastSavedAt) + ' · ' + @fmt.count(#lists.size(sessions), 'day') + ' of work on record'}"></th:block></p>
+    </div>
+    <p class="huge" th:text="${view.percent + '%'}">54%</p>
+    <button type="button" data-open="edit-track">Edit</button>
+  </div>
+
+  <section class="listen" th:if="${shown}" th:attr="data-version=${shown.id},data-seconds=${shown.seconds},data-peaks=${#strings.listJoin(shown.peaks, ',')}">
+    <div class="row between">
+      <div class="row">
+        <button th:replace="~{parts :: play(${shown.id}, ${t.name})}"></button>
+        <span class="meta" th:text="${shown.fileName + ' · ' + @fmt.time(shown.exportedAt) + ' · ' + @fmt.length(shown.seconds)}"></span>
+      </div>
+      <span class="hint" th:if="${view.stale}">You've saved the set since this export.</span>
+    </div>
+    <div class="wave-box">
+      <canvas class="wave tall" id="listen-wave" tabindex="0" role="slider" aria-label="Position in the track" aria-valuemin="0"></canvas>
+      <button type="button" class="pin" th:each="pin : ${pins}" th:classappend="${pin.done} ? 'done'" th:style="${pin.style}" th:title="${pin.label}"
+              th:attr="data-play=${pin.versionId},data-at=${pin.at},aria-label=${pin.label}"></button>
+    </div>
+    <p class="hint note-hint" th:if="${!t.locked}">Click the waveform to write a note at that moment.</p>
+    <form th:if="${!t.locked}" class="row note-form" hidden method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
+      <input type="hidden" name="versionId" th:value="${shown.id}">
+      <input type="hidden" name="seconds" id="note-seconds">
+      <button type="button" class="moment" id="note-moment" aria-pressed="false" title="Pin this note to a moment, or to the whole track">Whole track</button>
+      <input class="field grow" name="body" required maxlength="500" aria-label="Note" placeholder="What do you hear?">
+      <button name="kind" value="NOTE">Note</button>
+      <button name="kind" value="TODO" class="filled">To-do</button>
+    </form>
+  </section>
+  <section class="block" th:if="${shown == null}">
+    <p class="promise">Nothing to listen to yet.</p>
+    <p class="hint" th:text="${'Export a WAV whose name starts with ' + t.name + ' and it shows up here, or add one yourself.'}"></p>
+    <button type="button" data-open="new-wav">Add a WAV</button>
+    <form th:if="${!t.locked}" class="row" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
+      <input class="field grow" name="body" required maxlength="500" aria-label="Note" placeholder="Write a note about the whole track">
+      <button name="kind" value="NOTE">Note</button><button name="kind" value="TODO" class="filled">To-do</button>
+    </form>
+  </section>
+
+  <div class="row page-tools"><button type="button" data-edit><span class="v" th:text="${t.locked ? 'Edit notes and versions' : 'Edit stages, notes and versions'}">Edit</span><span class="e">Done</span></button></div>
+  <div class="columns">
+    <div>
+      <section class="block" th:if="${!t.locked}">
+        <h2>Stages</h2>
+        <div class="stages">
+          <form th:each="cell : ${view.cells}" method="post" th:action="@{/tracks/{id}/stage(id=${t.id})}">
+            <input type="hidden" name="stage" th:value="${cell.stage}"><input type="hidden" name="done" th:value="${!cell.done}">
+            <button class="step" th:classappend="${cell.current} ? 'current'" th:attr="aria-pressed=${cell.done}"><span th:text="${cell.label}"></span><span class="worth e" th:text="${cell.weight + '%'}"></span></button>
+          </form>
+        </div>
+        <h3 class="under" th:if="${!#lists.isEmpty(t.sections)}">Arrangement</h3>
+        <ul class="sections">
+          <li th:each="s : ${t.sections}">
+            <form method="post" th:action="@{/tracks/{id}/sections/{s}(id=${t.id},s=${s.id})}"><input type="hidden" name="done" th:value="${!s.done}"><button class="step" th:attr="aria-pressed=${s.done}" th:text="${s.name}">Intro</button></form>
+            <form class="e" method="post" th:action="@{/tracks/{id}/sections/{s}/delete(id=${t.id},s=${s.id})}"><button class="quiet" th:attr="aria-label=${'Remove section ' + s.name}">✕</button></form>
+          </li>
+          <li class="e"><form class="row" method="post" th:action="@{/tracks/{id}/sections(id=${t.id})}"><input class="field short" name="name" required maxlength="30" aria-label="New section" placeholder="Section"><button>Add</button></form></li>
+        </ul>
+      </section>
+
+      <section class="block" th:if="${!t.locked}" th:classappend="${#lists.isEmpty(fixes)} ? 'e'">
+        <h2>Polish list</h2>
+        <p class="hint e" th:text="${'At most ' + maxFixes + ' fixes. When they are ticked, polishing is over and you mix.'}"></p>
+        <ul class="notes"><th:block th:each="n : ${fixes}"><th:block th:replace="~{parts :: note(${n}, ${versionNames}, true)}"></th:block></th:block></ul>
+        <form class="row e" th:if="${#lists.size(fixes) < maxFixes}" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
+          <input type="hidden" name="kind" value="FIX"><input class="field grow" name="body" required maxlength="200" aria-label="Fix" th:placeholder="${'Fix ' + (#lists.size(fixes) + 1) + ' of ' + maxFixes}"><button>Add</button>
+        </form>
+      </section>
+
+      <section class="block" th:if="${!t.locked or !#lists.isEmpty(todos)}">
+        <h2>To do</h2>
+        <ul class="notes"><th:block th:each="n : ${todos}"><th:block th:replace="~{parts :: note(${n}, ${versionNames}, ${!t.locked})}"></th:block></th:block></ul>
+        <p class="hint" th:if="${#lists.isEmpty(todos)}">Nothing. To-dos stay here from one export to the next until you tick them.</p>
+      </section>
+
+      <section class="block" th:if="${!#lists.isEmpty(plain)}">
+        <h2>Notes</h2>
+        <ul class="notes"><th:block th:each="n : ${plain}"><th:block th:replace="~{parts :: note(${n}, ${versionNames}, false)}"></th:block></th:block></ul>
+      </section>
+
+      <section class="block" th:classappend="${#lists.isEmpty(later)} ? 'e'">
+        <h2>After release</h2>
+        <p class="hint e">Good ideas that don't belong in this version.</p>
+        <ul class="notes"><th:block th:each="n : ${later}"><th:block th:replace="~{parts :: note(${n}, ${versionNames}, false)}"></th:block></th:block></ul>
+        <form class="row e" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
+          <input type="hidden" name="kind" value="AFTER_RELEASE"><input class="field grow" name="body" required maxlength="500" aria-label="Idea for later" placeholder="Next time, a darker intro"><button>Keep</button>
+        </form>
+      </section>
+    </div>
+
+    <div>
+      <section class="block closing" th:classappend="${t.locked or view.ready} ? '' : 'e'">
+        <th:block th:if="${!t.locked}">
+          <h2>Close it</h2>
+          <p class="hint" th:if="${ep}">Once every stage is ticked, close the track. From then on it counts as released, and open to-dos move to After release.</p>
+          <p class="hint" th:if="${project != null and !ep}">A single closes when you release it, on its <a th:href="@{/projects/{id}(id=${project.id})}">project page</a>.</p>
+          <p class="hint" th:if="${project == null}">Already finished or released? Close it, and it stays in the vault as done.</p>
+          <form th:if="${project == null or ep}" method="post" th:action="@{/tracks/{id}/lock(id=${t.id})}"><button class="filled" th:text="${'Close ' + t.name}">Close it</button></form>
+          <form th:if="${ep and !t.focused}" method="post" th:action="@{/tracks/{id}/focus(id=${t.id})}"><input type="hidden" name="on" value="true"><button>Put in focus</button></form>
+          <form th:if="${ep and t.focused}" method="post" th:action="@{/tracks/{id}/focus(id=${t.id})}"><input type="hidden" name="on" value="false"><button>Take out of focus</button></form>
+        </th:block>
+        <th:block th:if="${t.locked}">
+          <h2>It's closed</h2>
+          <p class="hint" th:text="${'Since ' + @fmt.day(t.lockedAt) + '. New ideas go under After release.'}"></p>
+          <button type="button" class="e" data-open="reopen" th:if="${project == null or project.releasedAt == null}">Reopen it</button>
+        </th:block>
+      </section>
+
+      <section class="block" th:if="${shown}">
+        <h2>Versions</h2>
+        <p class="hint" th:if="${#lists.size(versions) > 1}">Compare plays another version from the same moment.</p>
+        <ul class="plain versions">
+          <li th:each="v : ${versions}" th:classappend="${v.id == shown.id} ? 'shown'">
+            <a th:href="@{/tracks/{id}(id=${t.id},version=${v.id})}" th:text="${v.fileName}">AB122.wav</a>
+            <span class="meta" th:text="${@fmt.day(v.exportedAt) + ' · ' + @fmt.length(v.seconds)}"></span>
+            <span class="row tools">
+              <button type="button" class="quiet" th:if="${v.id != shown.id}" th:attr="data-compare=${v.id},data-with=${shown.id},aria-label=${'Compare with ' + v.fileName}">Compare</button>
+              <form class="e" method="post" th:action="@{/tracks/{id}/versions/{v}/unassign(id=${t.id},v=${v.id})}"><button class="quiet" th:attr="aria-label=${v.fileName + ' is not this track'}">Not this track</button></form>
+            </span>
+          </li>
+        </ul>
+        <button type="button" class="e" data-open="new-wav">Add a WAV</button>
+      </section>
+
+      <section class="block" th:if="${!#lists.isEmpty(pinned)}">
+        <h2>From the board</h2>
+        <div class="tiles">
+          <figure th:each="item : ${pinned}"><img th:if="${item.kind.name() == 'IMAGE'}" th:src="@{/board/{id}/file(id=${item.id})}" th:alt="${item.title}" loading="lazy">
+            <audio th:if="${item.kind.name() == 'AUDIO'}" controls preload="none" th:src="@{/board/{id}/file(id=${item.id})}"></audio>
+            <figcaption><a href="/board" th:text="${item.title}"></a></figcaption></figure>
+        </div>
+      </section>
+
+      <section class="block">
+        <h2>History</h2>
+        <ul class="plain">
+          <li th:each="e : ${events}"><span th:text="${e.kind.label}"></span> <span class="meta" th:text="${@fmt.day(e.at)}"></span><p class="hint" th:if="${e.reason}" th:text="${e.reason}"></p></li>
+          <li th:each="d, i : ${sessions}" th:if="${i.index < 10}">Worked on <span class="meta" th:text="${@fmt.day(d)}"></span></li>
+        </ul>
+        <p class="hint" th:if="${#lists.isEmpty(sessions)}">No saves on record.</p>
+      </section>
+
+    </div>
+  </div>
+  <dialog id="edit-track" aria-labelledby="edit-track-title">
+    <form class="form stacked" method="post" th:action="@{/tracks/{id}/describe(id=${t.id})}">
+      <h2 id="edit-track-title">Edit track</h2>
+      <label>Name<input class="field" name="name" required maxlength="80" th:value="${t.name}" autofocus></label>
+      <label>Alias (optional)<input class="field" name="alias" maxlength="40" th:value="${t.alias}"></label>
+      <p class="problem" role="alert" hidden></p>
+      <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Save</button></div>
+    </form>
+    <form class="form apart" th:if="${project == null and !t.locked and !#lists.isEmpty(openProjects)}" method="post" th:action="@{/tracks/{id}/project(id=${t.id})}">
+      <label class="grow">Put it on a project<select class="field" name="projectId" required><option value="">Choose a project</option><option th:each="p : ${openProjects}" th:value="${p.id}" th:text="${p.name}"></option></select></label><button>Add</button>
+    </form>
+    <form class="form apart" th:if="${project == null and !t.locked and !#lists.isEmpty(others)}" method="post" th:action="@{/tracks/{id}/merge(id=${t.id})}" data-confirm="Merge them? Folders, versions and notes move to the other track. This can't be undone.">
+      <label class="grow">It's really the same track as<select class="field" name="into" required><option value="">Choose a track</option><option th:each="o : ${others}" th:value="${o.id}" th:text="${o.name}"></option></select></label><button>Merge</button>
+    </form>
+  </dialog>
+  <dialog id="new-wav" aria-labelledby="new-wav-title">
+  <form class="form stacked" method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/tracks/{id}/upload(id=${t.id})}">
+    <h2 id="new-wav-title">Add a WAV</h2>
+    <label>File<input class="field" type="file" name="file" accept=".wav,audio/wav" required autofocus></label>
+    <p class="hint">It becomes the newest version of this track.</p>
+    <p class="problem" role="alert" hidden></p>
+    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Add version</button></div>
+  </form>
+  </dialog>
+  <dialog id="reopen" aria-labelledby="reopen-title" th:if="${t.locked}">
+  <form class="form stacked" method="post" th:action="@{/tracks/{id}/unlock(id=${t.id})}">
+    <h2 id="reopen-title" th:text="${'Reopen ' + t.name}">Reopen it</h2>
+    <label>What is wrong with it?<input class="field" name="reason" required maxlength="300" autofocus></label>
+    <p class="problem" role="alert" hidden></p>
+    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Reopen track</button></div>
+  </form>
+  </dialog>
+</th:block>
+</body>
+</html>

@@ -1,0 +1,34 @@
+# Differences from detekt's defaults, each with its reason.
+complexity:
+  LongMethod:
+    active: true
+    threshold: 32
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 10
+  LongParameterList:
+    active: true
+    functionThreshold: 5
+    constructorThreshold: 8
+    # A form has as many parameters as it has fields.
+    ignoreAnnotatedParameter: ['RequestParam', 'PathVariable']
+  TooManyFunctions:
+    # One method per action or query on a track: many, but each a line or two.
+    thresholdInClasses: 28
+style:
+  # ktlint owns line length (140, its official style).
+  MaxLineLength:
+    active: false
+  # Stage weights, sample widths and icon pixels read better where they are used.
+  MagicNumber:
+    active: false
+  ReturnCount:
+    max: 4
+    excludeGuardClauses: true
+  ThrowsCount:
+    # Rules are lists of refusals.
+    max: 4
+performance:
+  # Spring's run() takes a vararg.
+  SpreadOperator:
+    active: false
