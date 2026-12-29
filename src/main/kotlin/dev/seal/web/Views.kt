@@ -33,6 +33,8 @@ data class TrackView(
     /** The set was saved after the last export, so what plays is not what is in Live. */
     val stale: Boolean,
     val next: List<Note>,
+    /** Every stage is ticked and only closing or releasing is left. */
+    val ready: Boolean,
 )
 
 /** A note's place on the waveform of the version it was written about. */
@@ -52,6 +54,10 @@ data class ProjectView(
     val project get() = standing.project
     val percent get() = standing.percent
     val closed get() = tracks.count { it.track.locked }
+
+    /** Whether releasing would go through, so the button only shows up when it works. */
+    val ready get() = tracks.isNotEmpty() && if (project.kind == ProjectKind.EP) readyEp else tracks.all { it.ready || it.track.locked }
+    private val readyEp get() = closed == tracks.size && project.orderDone && project.artworkDone
 }
 
 @Component
@@ -75,6 +81,7 @@ class Views(
             latest = latest,
             stale = isStale(track, latest),
             next = open.sortedBy { it.kind != NoteKind.FIX },
+            ready = current == null && !track.locked,
         )
     }
 

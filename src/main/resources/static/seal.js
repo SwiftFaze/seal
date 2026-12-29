@@ -292,6 +292,21 @@
     if (editedPage && editedPage !== window.location.pathname) setEditing(false);
   });
 
+  // ---- Dialogs. A refused form keeps its dialog open, with the reason in it and everything you typed.
+
+  document.addEventListener('htmx:beforeSwap', function (event) {
+    var form = event.detail.requestConfig && event.detail.requestConfig.elt;
+    var dialog = form && form.closest('dialog[open]');
+    if (!dialog) return;
+    var answer = new DOMParser().parseFromString(event.detail.xhr.responseText, 'text/html');
+    var problem = answer.querySelector('.message.problem');
+    if (!problem) return;
+    event.detail.shouldSwap = false;
+    var line = dialog.querySelector('.problem');
+    line.textContent = problem.textContent;
+    line.hidden = false;
+  });
+
   // ---- Everything clickable
 
   document.addEventListener('click', function (event) {
@@ -300,6 +315,10 @@
     var data = button.dataset;
     if (data.edit !== undefined) {
       setEditing(!document.body.classList.contains('editing'));
+    } else if (data.open) {
+      $(data.open).showModal();
+    } else if (data.close !== undefined) {
+      button.closest('dialog').close();
     } else if (data.queue) {
       queue = data.queue.split(',');
       play(queue[0], 0);

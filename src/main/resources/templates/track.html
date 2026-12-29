@@ -36,8 +36,9 @@
   </section>
   <section class="block" th:if="${shown == null}">
     <p class="promise">Nothing to listen to yet.</p>
-    <p class="hint" th:text="${'Export a WAV whose name starts with ' + t.name + ' and it shows up here, or press Edit to add one.'}"></p>
-    <form th:if="${!t.locked}" class="row e" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
+    <p class="hint" th:text="${'Export a WAV whose name starts with ' + t.name + ' and it shows up here, or add one yourself.'}"></p>
+    <button type="button" data-open="new-wav">Add a WAV</button>
+    <form th:if="${!t.locked}" class="row" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
       <input class="field grow" name="body" required maxlength="500" aria-label="Note" placeholder="Write a note about the whole track">
       <button name="kind" value="NOTE">Note</button><button name="kind" value="TODO" class="filled">To-do</button>
     </form>
@@ -94,7 +95,7 @@
     </div>
 
     <div>
-      <section class="block closing" th:classappend="${t.locked} ? '' : 'e'">
+      <section class="block closing" th:classappend="${t.locked or view.ready} ? '' : 'e'">
         <th:block th:if="${!t.locked}">
           <h2>Close it</h2>
           <p class="hint" th:if="${ep}">Once every stage is ticked, close the track. From then on it counts as released, and open to-dos move to After release.</p>
@@ -107,13 +108,11 @@
         <th:block th:if="${t.locked}">
           <h2>It's closed</h2>
           <p class="hint" th:text="${'Since ' + @fmt.day(t.lockedAt) + '. New ideas go under After release.'}"></p>
-          <details class="e" th:if="${project == null or project.releasedAt == null}"><summary>Reopen it anyway</summary>
-            <form class="form" method="post" th:action="@{/tracks/{id}/unlock(id=${t.id})}"><label>What is wrong with it?<input class="field" name="reason" required maxlength="300"></label><button>Unlock</button></form>
-          </details>
+          <button type="button" class="e" data-open="reopen" th:if="${project == null or project.releasedAt == null}">Reopen it</button>
         </th:block>
       </section>
 
-      <section class="block">
+      <section class="block" th:if="${shown}">
         <h2>Versions</h2>
         <p class="hint" th:if="${#lists.size(versions) > 1}">Compare plays another version from the same moment.</p>
         <ul class="plain versions">
@@ -126,9 +125,7 @@
             </span>
           </li>
         </ul>
-        <details class="e"><summary>Add a WAV by hand</summary>
-          <form class="form" method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/tracks/{id}/upload(id=${t.id})}"><input class="field" type="file" name="file" accept=".wav,audio/wav" required aria-label="WAV file"><button>Add</button></form>
-        </details>
+        <button type="button" class="e" data-open="new-wav">Add a WAV</button>
       </section>
 
       <section class="block" th:if="${!#lists.isEmpty(pinned)}">
@@ -157,14 +154,31 @@
             <button>Save</button>
           </form>
           <form class="form" th:if="${project == null and !t.locked and !#lists.isEmpty(openProjects)}" method="post" th:action="@{/tracks/{id}/project(id=${t.id})}">
-            <label>Put it on<select class="field" name="projectId"><option th:each="p : ${openProjects}" th:value="${p.id}" th:text="${p.name}"></option></select></label><button>Add</button>
+            <label>Put it on<select class="field" name="projectId" required><option value="">Choose a project</option><option th:each="p : ${openProjects}" th:value="${p.id}" th:text="${p.name}"></option></select></label><button>Add</button>
           </form>
           <form class="form" th:if="${project == null and !t.locked and !#lists.isEmpty(others)}" method="post" th:action="@{/tracks/{id}/merge(id=${t.id})}" data-confirm="Merge them? Folders, versions and notes move to the other track. This can't be undone.">
-            <label>It's really the same track as<select class="field" name="into"><option th:each="o : ${others}" th:value="${o.id}" th:text="${o.name}"></option></select></label><button>Merge</button>
+            <label>It's really the same track as<select class="field" name="into" required><option value="">Choose a track</option><option th:each="o : ${others}" th:value="${o.id}" th:text="${o.name}"></option></select></label><button>Merge</button>
           </form>
       </section>
     </div>
   </div>
+  <dialog id="new-wav" aria-labelledby="new-wav-title">
+  <form class="form stacked" method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/tracks/{id}/upload(id=${t.id})}">
+    <h2 id="new-wav-title">Add a WAV</h2>
+    <label>File<input class="field" type="file" name="file" accept=".wav,audio/wav" required autofocus></label>
+    <p class="hint">It becomes the newest version of this track.</p>
+    <p class="problem" role="alert" hidden></p>
+    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Add version</button></div>
+  </form>
+  </dialog>
+  <dialog id="reopen" aria-labelledby="reopen-title" th:if="${t.locked}">
+  <form class="form stacked" method="post" th:action="@{/tracks/{id}/unlock(id=${t.id})}">
+    <h2 id="reopen-title" th:text="${'Reopen ' + t.name}">Reopen it</h2>
+    <label>What is wrong with it?<input class="field" name="reason" required maxlength="300" autofocus></label>
+    <p class="problem" role="alert" hidden></p>
+    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Reopen track</button></div>
+  </form>
+  </dialog>
 </th:block>
 </body>
 </html>

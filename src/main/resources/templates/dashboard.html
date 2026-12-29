@@ -52,7 +52,7 @@
         <ol class="next" th:if="${!#lists.isEmpty(view.next)}">
           <li th:each="n, i : ${view.next}" th:if="${i.index < 3}" th:text="${n.body}">Snare too loud</li>
         </ol>
-        <p class="hint" th:if="${#lists.size(view.next) > 3}" th:text="${'and ' + (#lists.size(view.next) - 3) + ' more'}"></p>
+        <p class="hint" th:if="${#lists.size(view.next) > 3}"><a th:href="@{/tracks/{id}(id=${view.track.id})}" th:text="${'and ' + (#lists.size(view.next) - 3) + ' more'}"></a></p>
       </article>
     </div>
   </section>
@@ -71,7 +71,9 @@
 
   <section class="block" th:if="${ep == null or single == null}">
     <h2 th:text="${ep == null and single == null ? 'Start something' : (ep == null ? 'Start an EP' : 'Room for a single')}"></h2>
-    <p class="hint">One EP and one single at a time. <a href="/projects">Set one up</a>.</p>
+    <p class="hint">One EP and one single at a time.</p>
+    <button type="button" data-open="new-project">New project</button>
+    <dialog th:replace="~{parts :: newProject(${ep != null})}"></dialog>
   </section>
 
   <section class="block" th:if="${!#lists.isEmpty(history)}">

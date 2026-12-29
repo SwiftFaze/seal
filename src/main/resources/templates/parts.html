@@ -53,5 +53,19 @@
   <option th:each="o : ${openProjects}" th:value="${'project-' + o.id}" th:text="${o.name}" th:selected="${pin == 'project-' + o.id}"></option>
   <option th:each="t : ${tracks}" th:value="${'track-' + t.id}" th:text="${t.name}" th:selected="${pin == 'track-' + t.id}"></option>
 </th:block>
+<!-- One EP and one single at a time, so the kind there is room for comes first. -->
+<dialog th:fragment="newProject(epRunning)" id="new-project" aria-labelledby="new-project-title">
+  <form method="post" action="/projects" class="form stacked">
+    <h2 id="new-project-title">New project</h2>
+    <label>Name<input class="field" name="name" required maxlength="80" autofocus></label>
+    <label>Kind<select class="field" name="kind"><option value="EP">EP</option><option value="SINGLE" th:selected="${epRunning}">Single</option></select></label>
+    <p class="hint">You can work on one EP and one single at a time.</p>
+    <label>Alias (optional)<input class="field" name="alias" maxlength="40"></label>
+    <label>Release date (optional)<input class="field" type="date" name="deadline"></label>
+    <p class="hint">Without a date, a single gets two months and an EP three.</p>
+    <p class="problem" role="alert" hidden></p>
+    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Start project</button></div>
+  </form>
+</dialog>
 </body>
 </html>

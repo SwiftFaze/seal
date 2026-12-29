@@ -26,7 +26,9 @@ class ProjectController(
 ) {
     @GetMapping
     fun all(model: Model): String {
-        model.addAttribute("projects", store.all().map { views.project(service.standing(it)) })
+        val all = store.all()
+        model.addAttribute("projects", all.map { views.project(service.standing(it)) })
+        model.addAttribute("epRunning", all.any { it.active && it.kind == ProjectKind.EP })
         return "projects"
     }
 

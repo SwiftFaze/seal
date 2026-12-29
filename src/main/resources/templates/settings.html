@@ -13,6 +13,7 @@
       <label>Seal's own folder<input class="field" name="library" required th:value="${folders?.library}" placeholder="D:\Music\Seal"></label>
       <p class="hint">Copies of every version, the board, and a daily copy of the database. Expect 30 to 90 MB for each export. It's not a backup if it's on the same drive as your music.</p>
       <label>Look back to<input class="field" type="date" name="since" required th:value="${folders != null ? folders.since : defaultSince}"></label>
+      <p class="hint">Sets and exports older than this are left alone.</p>
       <button class="filled">Save folders</button>
     </form>
   </section>
