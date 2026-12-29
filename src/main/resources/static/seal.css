@@ -266,6 +266,7 @@ dialog .form { margin: 0; }
 dialog .problem { padding: 0.75rem; border: 1px solid var(--text); }
 dialog .problem[hidden] { display: none; }
 dialog .actions { justify-content: flex-end; margin-top: 0.5rem; }
+dialog .push { flex: 1; }
 
 /* ---- Frame ------------------------------------------------------------------------------ */
 

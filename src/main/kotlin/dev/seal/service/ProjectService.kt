@@ -62,7 +62,7 @@ class ProjectService(
     ): Long {
         makeRoom(kind)
         val due = deadline ?: today().plusMonths(if (kind == ProjectKind.SINGLE) SINGLE_MONTHS else EP_MONTHS)
-        if (!due.isAfter(today())) throw RuleBroken("Pick a release date that's still to come.")
+        checkToCome(due)
         val title = required(name, "Give the project a name.")
         return projects.insert(
             Project(0, title, kind, alias.trim().ifEmpty { null }, today(), due, false, false, null, false, null),
@@ -79,9 +79,17 @@ class ProjectService(
         name: String,
         alias: String,
         deadline: LocalDate,
-    ) = projects.update(
-        unreleased(id).copy(name = required(name, "Give the project a name."), alias = alias.trim().ifEmpty { null }, deadline = deadline),
-    )
+    ) {
+        val project = unreleased(id)
+        // A date that has slipped may stay, so an overdue project can still be renamed.
+        if (deadline != project.deadline) checkToCome(deadline)
+        val title = required(name, "Give the project a name.")
+        projects.update(project.copy(name = title, alias = alias.trim().ifEmpty { null }, deadline = deadline))
+    }
+
+    private fun checkToCome(date: LocalDate) {
+        if (!date.isAfter(today())) throw RuleBroken("Pick a release date that's still to come.")
+    }
 
     @Transactional
     fun addTrack(

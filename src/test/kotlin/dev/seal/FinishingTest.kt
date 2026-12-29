@@ -126,6 +126,15 @@ class FinishingTest : SealTest() {
     }
 
     @Test
+    fun `a project can't be moved to a date that has passed`() {
+        val ep = newProject("Record")
+        val edit = { date: String -> submit("/projects/$ep/describe", "name" to "Side A", "alias" to "", "deadline" to date) }
+        assertContains(assertNotNull(edit("2020-01-01")), "still to come")
+        assertNull(edit("2027-06-01"))
+        assertContains(page("/projects/$ep"), "Side A")
+    }
+
+    @Test
     fun `releasing a single closes its track`() {
         val track = newTrack("Song")
         val single = newProject("Song", "SINGLE", track)
