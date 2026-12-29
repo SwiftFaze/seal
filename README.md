@@ -16,6 +16,8 @@ same cut-off early: once a track's stages are done you close it, and from then o
   *Unsorted*.
 - **Notes on the waveform.** Pin a note or a to-do to a moment. To-dos stay with the track from one export to the next.
 - **Stages that add up to a percentage**, with a polish list that ends at five fixes.
+- **A kanban for each project.** Drag a track to the stage it's in. Open fixes hold it in Polish.
+- **Pages open clean.** *Edit* brings out the controls; playing, comparing, ticking to-dos and writing notes don't need it.
 - **Closing.** Reopening a closed track takes a written reason, and Seal notices when you save one in Live anyway. Ideas
   that come too late go under *After release*.
 - **One EP and one single at a time**, and at most two EP tracks in focus. Everything else is in the vault, where nothing

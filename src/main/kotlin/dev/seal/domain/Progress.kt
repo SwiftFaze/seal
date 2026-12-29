@@ -73,6 +73,12 @@ object Progress {
         kind: ProjectKind,
     ): Stage? = Stage.of(kind).firstOrNull { !isDone(it, track) }
 
+    /** The kanban column of an open track: its first open stage, or its last one when only closing is left. */
+    fun column(
+        track: Track,
+        kind: ProjectKind,
+    ): Stage = current(track, kind) ?: Stage.of(kind).last()
+
     fun ofProject(
         project: Project,
         tracks: List<Track>,

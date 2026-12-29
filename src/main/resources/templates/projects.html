@@ -12,7 +12,7 @@
     <p class="meta" th:text="${p.project.kind.label + ' · ' + @fmt.count(p.tracks.size(), 'track') + (p.project.releasedAt != null ? ' · out ' + @fmt.day(p.project.releasedAt) : ' · due ' + @fmt.day(p.project.deadline))}"></p>
   </section>
   <section class="block">
-    <h2>New project</h2>
+    <details><summary>New project</summary>
     <p class="hint">You can work on one EP and one single at a time. Without a date, a single gets two months and an EP three.</p>
     <form method="post" action="/projects" class="form">
       <label>Name<input class="field" name="name" required maxlength="80"></label>
@@ -21,6 +21,7 @@
       <label>Release date<input class="field" type="date" name="deadline"></label>
       <button class="filled">Start</button>
     </form>
+    </details>
   </section>
 </th:block>
 </body>

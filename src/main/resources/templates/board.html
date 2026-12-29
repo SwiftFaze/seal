@@ -2,8 +2,8 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Board', 'board', 'Board', ~{::content})}">
 <body>
 <th:block th:fragment="content">
-  <h1>Board</h1>
-  <section class="block adders">
+  <div class="row between title"><h1>Board</h1><button type="button" data-edit><span class="v">Edit</span><span class="e">Done</span></button></div>
+  <section class="block adders e">
     <form class="form" method="post" action="/board/links">
       <h2>Add a YouTube, SoundCloud or other link</h2>
       <label>Address<input class="field" name="url" type="url" required placeholder="https://"></label>
@@ -26,7 +26,7 @@
       <button type="button" class="embed" th:if="${p.embed}" th:attr="data-embed=${p.embed},data-title=${p.item.title}">Load player</button>
       <figcaption>
         <a th:if="${p.item.url}" th:href="${p.item.url}" hx-boost="false" target="_blank" rel="noopener noreferrer" th:text="${p.item.title}"></a><span th:unless="${p.item.url}" th:text="${p.item.title}"></span>
-        <details><summary>Pin or delete</summary>
+        <details class="e"><summary>Pin or delete</summary>
           <form class="form" method="post" th:action="@{/board/{id}/pin(id=${p.item.id})}">
             <label>Pin to<select class="field" name="pin"><th:block th:replace="~{parts :: pins(${p.pin})}"></th:block></select></label>
             <label class="check" th:if="${p.item.kind.name() == 'IMAGE'}"><input type="checkbox" name="cover" value="true" th:checked="${p.item.cover}"> Could be the cover</label>
@@ -37,7 +37,7 @@
       </figcaption>
     </figure>
   </div>
-  <p class="hint" th:if="${#lists.isEmpty(items)}">Empty. Put up what this record should sound and look like.</p>
+  <p class="hint" th:if="${#lists.isEmpty(items)}">Empty. Press Edit to put up what this record should sound and look like.</p>
 </th:block>
 </body>
 </html>

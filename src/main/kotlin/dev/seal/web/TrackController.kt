@@ -70,6 +70,7 @@ class TrackController(
         model.addAttribute("pinned", board.all().filter { it.trackId == id })
         model.addAttribute("others", tracks.all().filter { it.id != id })
         model.addAttribute("openProjects", projects.active().map { it.project })
+        model.addAttribute("sectionsDone", track.sections.count { it.done })
         model.addAttribute("maxFixes", NoteService.MAX_FIXES)
         return "track"
     }
@@ -94,6 +95,16 @@ class TrackController(
     ): String {
         service.setStage(id, stage, done)
         return back(id)
+    }
+
+    /** A card dropped on a kanban column; no stage means the closed column. */
+    @PostMapping("/{id}/move")
+    fun move(
+        @PathVariable id: Long,
+        @RequestParam(required = false) stage: Stage?,
+    ): String {
+        service.move(id, stage)
+        return service.get(id).projectId?.let { "redirect:/projects/$it" } ?: back(id)
     }
 
     @PostMapping("/{id}/sections")
