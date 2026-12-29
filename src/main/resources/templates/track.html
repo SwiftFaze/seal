@@ -8,7 +8,7 @@
       <p class="meta"><a th:if="${project}" th:href="@{/projects/{id}(id=${project.id})}" th:text="${project.name}"></a><th:block th:if="${project == null}">In the vault</th:block><th:block th:text="${(t.alias != null ? ' · ' + t.alias : '') + ' · saved ' + @fmt.ago(t.lastSavedAt) + ' · ' + @fmt.count(#lists.size(sessions), 'day') + ' of work on record'}"></th:block></p>
     </div>
     <p class="huge" th:text="${view.percent + '%'}">54%</p>
-    <button type="button" data-edit><span class="v">Edit</span><span class="e">Done</span></button>
+    <button type="button" data-open="edit-track">Edit</button>
   </div>
 
   <section class="listen" th:if="${shown}" th:attr="data-version=${shown.id},data-seconds=${shown.seconds},data-peaks=${#strings.listJoin(shown.peaks, ',')}">
@@ -44,6 +44,7 @@
     </form>
   </section>
 
+  <div class="row page-tools"><button type="button" data-edit><span class="v" th:text="${t.locked ? 'Edit notes and versions' : 'Edit stages, notes and versions'}">Edit</span><span class="e">Done</span></button></div>
   <div class="columns">
     <div>
       <section class="block" th:if="${!t.locked}">
@@ -146,22 +147,23 @@
         <p class="hint" th:if="${#lists.isEmpty(sessions)}">No saves on record.</p>
       </section>
 
-      <section class="block e">
-        <h2>Track</h2>
-          <form class="form" method="post" th:action="@{/tracks/{id}/describe(id=${t.id})}">
-            <label>Name<input class="field" name="name" required maxlength="80" th:value="${t.name}"></label>
-            <label>Alias<input class="field" name="alias" maxlength="40" th:value="${t.alias}"></label>
-            <button>Save</button>
-          </form>
-          <form class="form" th:if="${project == null and !t.locked and !#lists.isEmpty(openProjects)}" method="post" th:action="@{/tracks/{id}/project(id=${t.id})}">
-            <label>Put it on<select class="field" name="projectId" required><option value="">Choose a project</option><option th:each="p : ${openProjects}" th:value="${p.id}" th:text="${p.name}"></option></select></label><button>Add</button>
-          </form>
-          <form class="form" th:if="${project == null and !t.locked and !#lists.isEmpty(others)}" method="post" th:action="@{/tracks/{id}/merge(id=${t.id})}" data-confirm="Merge them? Folders, versions and notes move to the other track. This can't be undone.">
-            <label>It's really the same track as<select class="field" name="into" required><option value="">Choose a track</option><option th:each="o : ${others}" th:value="${o.id}" th:text="${o.name}"></option></select></label><button>Merge</button>
-          </form>
-      </section>
     </div>
   </div>
+  <dialog id="edit-track" aria-labelledby="edit-track-title">
+    <form class="form stacked" method="post" th:action="@{/tracks/{id}/describe(id=${t.id})}">
+      <h2 id="edit-track-title">Edit track</h2>
+      <label>Name<input class="field" name="name" required maxlength="80" th:value="${t.name}" autofocus></label>
+      <label>Alias (optional)<input class="field" name="alias" maxlength="40" th:value="${t.alias}"></label>
+      <p class="problem" role="alert" hidden></p>
+      <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Save</button></div>
+    </form>
+    <form class="form apart" th:if="${project == null and !t.locked and !#lists.isEmpty(openProjects)}" method="post" th:action="@{/tracks/{id}/project(id=${t.id})}">
+      <label class="grow">Put it on a project<select class="field" name="projectId" required><option value="">Choose a project</option><option th:each="p : ${openProjects}" th:value="${p.id}" th:text="${p.name}"></option></select></label><button>Add</button>
+    </form>
+    <form class="form apart" th:if="${project == null and !t.locked and !#lists.isEmpty(others)}" method="post" th:action="@{/tracks/{id}/merge(id=${t.id})}" data-confirm="Merge them? Folders, versions and notes move to the other track. This can't be undone.">
+      <label class="grow">It's really the same track as<select class="field" name="into" required><option value="">Choose a track</option><option th:each="o : ${others}" th:value="${o.id}" th:text="${o.name}"></option></select></label><button>Merge</button>
+    </form>
+  </dialog>
   <dialog id="new-wav" aria-labelledby="new-wav-title">
   <form class="form stacked" method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/tracks/{id}/upload(id=${t.id})}">
     <h2 id="new-wav-title">Add a WAV</h2>
