@@ -21,6 +21,8 @@ data class Pinned(
     val embed: String?,
     /** "track-3", "project-1" or empty: the value of its pin menu. */
     val pin: String,
+    /** The name of what it is pinned to. */
+    val pinnedTo: String?,
 )
 
 @Controller
@@ -33,7 +35,7 @@ class BoardController(
 ) {
     @GetMapping
     fun page(model: Model): String {
-        model.addAttribute("items", board.all().map { Pinned(it, it.url?.let(BoardRules::embed), pinText(it)) })
+        model.addAttribute("items", board.all().map { Pinned(it, it.url?.let(BoardRules::embed), pinText(it), nameOfPin(it)) })
         model.addAttribute("tracks", tracks.all())
         model.addAttribute("openProjects", projects.active().map { it.project })
         return "board"
@@ -45,6 +47,8 @@ class BoardController(
             item.projectId != null -> "project-${item.projectId}"
             else -> ""
         }
+
+    private fun nameOfPin(item: BoardItem) = item.trackId?.let(tracks::find)?.name ?: item.projectId?.let { projects.get(it).name }
 
     private fun pin(text: String): Pin {
         val id = text.substringAfter('-', "").toLongOrNull()

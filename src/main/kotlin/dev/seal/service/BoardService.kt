@@ -40,13 +40,28 @@ class BoardService(
         file: MultipartFile,
         title: String,
         pin: Pin,
-    ) {
+    ): Long {
         if (file.isEmpty) throw RuleBroken("Choose a file first.")
         val now = LocalDateTime.now(clock)
         val (path, type) = library.keepForBoard(file, now)
         val kind = if (type.startsWith("image/")) BoardKind.IMAGE else BoardKind.AUDIO
         val name = title.trim().ifEmpty { file.originalFilename?.substringBeforeLast('.') ?: "Untitled" }
-        board.insert(BoardItem(0, kind, name, null, path, type, false, pin.trackId, pin.projectId), now)
+        return board.insert(BoardItem(0, kind, name, null, path, type, false, pin.trackId, pin.projectId), now)
+    }
+
+    /** Puts an image on the board as a project's cover, and returns the item. */
+    fun addCover(
+        file: MultipartFile,
+        projectId: Long,
+    ): Long {
+        val pin = Pin(projectId = projectId)
+        val id = addFile(file, "", pin)
+        if (get(id).kind != BoardKind.IMAGE) {
+            delete(id)
+            throw RuleBroken("A cover has to be an image.")
+        }
+        pin(id, pin, cover = true)
+        return id
     }
 
     fun pin(

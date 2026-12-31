@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDate
+import java.time.LocalDateTime
 
 @Controller
 class DashboardController(
@@ -29,31 +30,39 @@ class DashboardController(
     private val nudges: NudgeService,
     private val scan: ScanService,
     private val views: Views,
+    private val shelves: Shelves,
 ) {
     @GetMapping("/")
     fun dashboard(model: Model): String {
         if (settings.folders() == null) return "redirect:/settings"
-        val active = projects.active().map(views::project)
-        val open = checkIn.open()
-        val members = active.flatMap { it.tracks }
-        model.addAttribute("ep", active.firstOrNull { it.project.kind == ProjectKind.EP })
-        model.addAttribute("single", active.firstOrNull { it.project.kind == ProjectKind.SINGLE })
-        model.addAttribute("focus", members.filter { it.track.focused && !it.track.locked })
-        model.addAttribute("choices", members.filterNot { it.track.locked }.map { it.track })
-        model.addAttribute("commitment", open)
-        model.addAttribute("due", checkIn.due() != null)
-        model.addAttribute("evidence", open?.let(checkIn::evidence))
-        model.addAttribute("history", checkIn.answered().take(HISTORY))
+        // The EP is what Now is about; a single runs under it, or takes its place.
+        val active = projects.active().map(views::project).sortedBy { it.project.kind }
+        val vault = shelves.vault()
+        model.addAttribute("main", active.firstOrNull())
+        model.addAttribute("second", active.getOrNull(1))
+        model.addAttribute("vault", vault)
         model.addAttribute("reopened", nudges.situation().reopened)
-        model.addAttribute("scan", scan.last)
+        model.addAttribute("problems", scan.last?.problems.orEmpty())
+        active.firstOrNull()?.let {
+            model.addAttribute("pinned", shelves.pinned(it))
+            model.addAttribute("covers", shelves.covers(it))
+        }
+        if (active.isEmpty()) model.addAttribute("recent", vault.take(RECENT).map { views.track(it, ProjectKind.SINGLE) })
+        addCheckIn(model, active)
         return "dashboard"
     }
 
-    @PostMapping("/scan")
-    fun scanNow(redirect: RedirectAttributes): String {
-        val report = scan.scan() ?: throw RuleBroken("Seal is already looking through your folders. Try again in a minute.")
-        redirect.addFlashAttribute("said", "Found ${report.newTracks} new tracks and ${report.newVersions} new versions.")
-        return "redirect:/"
+    private fun addCheckIn(
+        model: Model,
+        active: List<ProjectView>,
+    ) {
+        val open = checkIn.open()
+        model.addAttribute("choices", active.flatMap { it.tracks }.filterNot { it.track.locked }.map { it.track })
+        model.addAttribute("commitment", open)
+        model.addAttribute("due", checkIn.due() != null)
+        model.addAttribute("evidence", open?.let(checkIn::evidence))
+        model.addAttribute("answered", checkIn.justAnswered())
+        model.addAttribute("history", checkIn.answered().take(HISTORY))
     }
 
     @PostMapping("/commitments")
@@ -74,8 +83,17 @@ class DashboardController(
         return "redirect:/"
     }
 
+    @PostMapping("/commitments/{id}/undo")
+    fun undo(
+        @PathVariable id: Long,
+    ): String {
+        checkIn.undo(id)
+        return "redirect:/"
+    }
+
     private companion object {
-        const val HISTORY = 8
+        const val HISTORY = 4
+        const val RECENT = 4
     }
 }
 
@@ -102,8 +120,8 @@ class SettingsController(
         redirect: RedirectAttributes,
     ): String {
         settings.choose(projects, exports, library, since)
-        redirect.addFlashAttribute("said", "Folders saved. Press Scan now on the dashboard, or wait a few minutes.")
-        return "redirect:/"
+        redirect.addFlashAttribute("said", "Folders saved. Press Scan now, or wait a few minutes.")
+        return "redirect:/settings"
     }
 
     @PostMapping("/settings/reminders")
@@ -113,7 +131,23 @@ class SettingsController(
         settings.reminders = on
         return "redirect:/settings"
     }
+
+    @PostMapping("/scan")
+    fun scanNow(redirect: RedirectAttributes): String {
+        if (settings.folders() == null) throw RuleBroken("Choose your folders first.")
+        val report = scan.scan() ?: throw RuleBroken("Seal is already looking through your folders. Try again in a minute.")
+        redirect.addFlashAttribute("said", "Found ${report.newTracks} new tracks and ${report.newVersions} new versions.")
+        return "redirect:/settings"
+    }
 }
+
+/** An export that waits for its track, ready to be drawn. */
+data class Stray(
+    val id: Long,
+    val fileName: String,
+    val exportedAt: LocalDateTime,
+    val wave: Wave,
+)
 
 /** Exports that could not be matched to a track by their name. */
 @Controller
@@ -121,10 +155,11 @@ class UnsortedController(
     private val versions: VersionStore,
     private val tracks: TrackStore,
     private val service: TrackService,
+    private val views: Views,
 ) {
     @GetMapping("/unsorted")
     fun page(model: Model): String {
-        model.addAttribute("versions", versions.unsorted())
+        model.addAttribute("strays", versions.unsorted().map { Stray(it.id, it.fileName, it.exportedAt, views.wave(null, it)) })
         model.addAttribute("tracks", tracks.all())
         return "unsorted"
     }
@@ -133,8 +168,11 @@ class UnsortedController(
     fun assign(
         @PathVariable id: Long,
         @RequestParam(required = false) trackId: Long?,
+        redirect: RedirectAttributes,
     ): String {
-        service.assign(id, trackId ?: throw RuleBroken("Choose a track first."))
+        val track = service.get(trackId ?: throw RuleBroken("Choose a track first."))
+        service.assign(id, track.id)
+        redirect.addFlashAttribute("said", "It's a version of ${track.name} now.")
         return "redirect:/unsorted"
     }
 
@@ -142,17 +180,21 @@ class UnsortedController(
     @PostMapping("/versions/{id}/new-track")
     fun newTrack(
         @PathVariable id: Long,
+        redirect: RedirectAttributes,
     ): String {
         val version = versions.find(id) ?: throw RuleBroken("That file isn't here any more.")
         service.assign(id, service.create(version.fileName.substringBeforeLast('.')))
+        redirect.addFlashAttribute("said", "It's in the vault as a new track.")
         return "redirect:/unsorted"
     }
 
     @PostMapping("/versions/{id}/dismiss")
     fun dismiss(
         @PathVariable id: Long,
+        redirect: RedirectAttributes,
     ): String {
         versions.dismiss(id)
+        redirect.addFlashAttribute("said", "Hidden. Seal won't ask about it again.")
         return "redirect:/unsorted"
     }
 }

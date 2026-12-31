@@ -73,7 +73,7 @@ class PagesTest : SealTest() {
         val html = page("/tracks/$id")
         assertContains(html, "data-at=\"1.5\"")
         assertContains(html, "&lt;b&gt;Snare&lt;/b&gt;")
-        assertContains(html, "saved the set since this export")
+        assertContains(html, "saved the set since the last export")
         val note = jdbc.sql("SELECT id FROM notes").query(Long::class.java).single()
         submit("/tracks/$id/notes/$note/kind", "kind" to "AFTER_RELEASE")
         assertNotNull(submit("/tracks/${id + 1}/notes/$note/delete"))
@@ -100,6 +100,7 @@ class PagesTest : SealTest() {
         val id = trackWithExport()
         assertNull(send("/tracks/$id/upload", "..\\..\\by hand.wav", wav(List(1000) { 0.1 })))
         assertEquals("by hand.wav", versions.ofTrack(id).first().fileName)
+        assertContains(page("/tracks/$id"), "Compare with AB12.wav of 4 Jan")
         assertTrue(Path.of(versions.ofTrack(id).first().storedPath).startsWith(library))
         assertContains(assertNotNull(send("/tracks/$id/upload", "x.wav", png)), "can't be read as a WAV")
         submit("/tracks/$id/versions/${versions.ofTrack(id).first().id}/unassign")
@@ -117,14 +118,14 @@ class PagesTest : SealTest() {
         assertNotNull(send("/board/files", "page.svg", "<svg/>".toByteArray()))
         val art = board.all().single { it.title == "art" }
         submit("/board/${art.id}/pin", "pin" to "project-$ep", "cover" to true)
-        assertContains(page("/projects/$ep"), "Use as cover")
+        assertContains(page("/"), "Use as cover")
         assertNull(submit("/projects/$ep/cover", "itemId" to art.id))
-        assertContains(page("/projects/$ep"), "class=\"cover\"")
+        assertContains(page("/"), "Cover of Record")
         assertContains(page("/board"), "youtube-nocookie.com/embed/abcdefghijk")
         mvc.perform(get("/board/${art.id}/file")).andExpect(header().string("Content-Type", "image/png"))
         submit("/board/${art.id}/delete")
         assertFalse(Files.exists(Path.of(assertNotNull(art.storedPath))))
-        assertFalse(page("/projects/$ep").contains("class=\"cover\""))
+        assertFalse(page("/").contains("Cover of Record"))
     }
 
     @Test
@@ -147,7 +148,45 @@ class PagesTest : SealTest() {
     fun `scans on demand`() {
         liveSet("AB12", clock.time)
         assertNull(submit("/scan"))
-        assertContains(page("/"), "Last looked at your folders")
+        assertContains(page("/settings"), "Last looked at your folders")
+    }
+
+    @Test
+    fun `section times name the ring and show what isn't written`() {
+        val id = trackWithExport()
+        listOf("Intro", "Drop", "Outro").forEach { submit("/tracks/$id/sections", "name" to it) }
+        assertContains(page("/tracks/$id"), "where the sections start")
+        assertContains(assertNotNull(submit("/tracks/$id/sections/times", "starts" to "0,1.5,1.2")), "start after the one before")
+        assertNotNull(submit("/tracks/$id/sections/times", "starts" to "0,0.5,1,1.5"))
+        assertNull(submit("/tracks/$id/sections/times", "starts" to "0,0.5"))
+        assertEquals(listOf(0.0, 0.5, null), tracks.find(id)?.sections?.map { it.startsAt })
+        val html = page("/tracks/$id")
+        assertContains(html, "Section times are yours")
+        // Nothing is ticked yet, so only the intro of the two seconds counts as written.
+        assertContains(html, "data-written=\"0.25\"")
+    }
+
+    @Test
+    fun `a cover can come straight from a file`() {
+        submit("/projects", "name" to "Song", "kind" to "SINGLE")
+        val id = jdbc.sql("SELECT id FROM projects").query(Long::class.java).single()
+        assertContains(assertNotNull(send("/projects/$id/cover-file", "loop.mp3", "ID3 and so on".toByteArray())), "has to be an image")
+        assertTrue(board.all().isEmpty())
+        assertNull(send("/projects/$id/cover-file", "art.png", png))
+        assertContains(page("/projects/$id"), "Change cover")
+        assertNull(send("/projects/$id/describe", "new.png", png, "name" to "Song", "alias" to "", "deadline" to "2027-05-01"))
+        assertContains(page("/projects/$id"), "/board/${board.all().first().id}/file")
+    }
+
+    @Test
+    fun `a form leads back to the page it was sent from`() {
+        val id = trackWithExport()
+        val add = { from: String ->
+            mvc.perform(post("/tracks/$id/notes").param("kind", "TODO").param("body", "Hats").header("Referer", "http://localhost$from"))
+        }
+        add("/").andExpect(redirectedUrl("/"))
+        add("/tracks/$id?version=3").andExpect(redirectedUrl("/tracks/$id?version=3"))
+        mvc.perform(post("/tracks/$id/lock")).andExpect(redirectedUrl("/tracks/$id"))
     }
 
     @Test

@@ -11,6 +11,7 @@ import dev.seal.domain.Stage
 import dev.seal.domain.Track
 import dev.seal.store.BoardStore
 import dev.seal.store.ProjectStore
+import dev.seal.store.SectionStore
 import dev.seal.store.TrackStore
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -26,10 +27,20 @@ data class Standing(
     val pace: Pace,
 )
 
+/** What a new project starts from. */
+data class Plan(
+    val name: String,
+    val kind: ProjectKind,
+    val alias: String = "",
+    val deadline: LocalDate? = null,
+    val firstTrackId: Long? = null,
+)
+
 @Service
 class ProjectService(
     private val projects: ProjectStore,
     private val tracks: TrackStore,
+    private val sections: SectionStore,
     private val board: BoardStore,
     private val trackService: TrackService,
     private val clock: Clock,
@@ -54,20 +65,18 @@ class ProjectService(
     fun logProgress() = active().forEach { projects.logPercent(it.project.id, DayPercent(today(), it.percent)) }
 
     @Transactional
-    fun create(
-        name: String,
-        kind: ProjectKind,
-        alias: String,
-        deadline: LocalDate?,
-    ): Long {
-        makeRoom(kind)
-        val due = deadline ?: today().plusMonths(if (kind == ProjectKind.SINGLE) SINGLE_MONTHS else EP_MONTHS)
+    fun create(plan: Plan): Long {
+        makeRoom(plan.kind)
+        val due = plan.deadline ?: usualDate(plan.kind)
         checkToCome(due)
-        val title = required(name, "Give the project a name.")
-        return projects.insert(
-            Project(0, title, kind, alias.trim().ifEmpty { null }, today(), due, false, false, null, false, null),
-        )
+        val title = required(plan.name, "Give the project a name.")
+        val alias = plan.alias.trim().ifEmpty { null }
+        val id = projects.insert(Project(0, title, plan.kind, alias, today(), due, false, false, null, false, null))
+        plan.firstTrackId?.let { addTrack(id, it) }
+        return id
     }
+
+    private fun usualDate(kind: ProjectKind) = today().plusMonths(if (kind == ProjectKind.SINGLE) SINGLE_MONTHS else EP_MONTHS)
 
     private fun makeRoom(kind: ProjectKind) {
         val current = projects.all().firstOrNull { it.active && it.kind == kind } ?: return
@@ -78,13 +87,14 @@ class ProjectService(
         id: Long,
         name: String,
         alias: String,
-        deadline: LocalDate,
+        deadline: LocalDate?,
     ) {
         val project = unreleased(id)
         // A date that has slipped may stay, so an overdue project can still be renamed.
-        if (deadline != project.deadline) checkToCome(deadline)
+        val due = deadline ?: project.deadline
+        if (due != project.deadline) checkToCome(due)
         val title = required(name, "Give the project a name.")
-        projects.update(project.copy(name = title, alias = alias.trim().ifEmpty { null }, deadline = deadline))
+        projects.update(project.copy(name = title, alias = alias.trim().ifEmpty { null }, deadline = due))
     }
 
     private fun checkToCome(date: LocalDate) {
@@ -106,6 +116,13 @@ class ProjectService(
         fillIn(track, project)
     }
 
+    /** For a track that has no Ableton project here yet. */
+    @Transactional
+    fun addNewTrack(
+        id: Long,
+        name: String,
+    ) = addTrack(id, trackService.create(required(name, "Pick a track, or give the new one a name.")))
+
     /** What a track takes from the project it joins, unless it already has its own. */
     private fun fillIn(
         track: Track,
@@ -113,7 +130,7 @@ class ProjectService(
     ) {
         if (track.alias == null && project.alias != null) tracks.describe(track.id, track.name, project.alias)
         if (track.sections.isEmpty() && Stage.ARRANGEMENT !in track.stages) {
-            Progress.DEFAULT_SECTIONS.forEach { tracks.addSection(track.id, it) }
+            Progress.DEFAULT_SECTIONS.forEach { sections.add(track.id, it) }
         }
     }
 
@@ -166,7 +183,9 @@ class ProjectService(
         val project = unreleased(id)
         if (project.parked == parked) return
         if (!parked) makeRoom(project.kind)
-        projects.update(project.copy(parked = parked))
+        // A date that passed while nobody was looking is no date to work towards.
+        val due = if (!parked && !project.deadline.isAfter(today())) usualDate(project.kind) else project.deadline
+        projects.update(project.copy(parked = parked, deadline = due))
         if (parked) tracks.ofProject(id).forEach { tracks.focus(it.id, null) }
     }
 

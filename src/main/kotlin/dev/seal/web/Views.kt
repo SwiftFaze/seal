@@ -1,8 +1,8 @@
 package dev.seal.web
 
+import dev.seal.domain.Drawing
 import dev.seal.domain.Note
 import dev.seal.domain.NoteKind
-import dev.seal.domain.Pace
 import dev.seal.domain.Progress
 import dev.seal.domain.ProjectKind
 import dev.seal.domain.Stage
@@ -12,6 +12,8 @@ import dev.seal.service.Standing
 import dev.seal.store.NoteStore
 import dev.seal.store.VersionStore
 import org.springframework.stereotype.Component
+import java.time.Clock
+import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
 data class StageCell(
@@ -24,36 +26,58 @@ data class StageCell(
     val filled: Int,
 )
 
+/** An export, ready to be drawn: its loudness from 0 to 100, and how much of it is written, from 0 to 1. */
+data class Wave(
+    val versionId: Long,
+    val seconds: Double,
+    val outline: String,
+    val written: Double,
+)
+
 data class TrackView(
     val track: Track,
     val percent: Int,
     val cells: List<StageCell>,
     val now: String,
     val latest: Version?,
+    /** What the drawing of its newest export needs. */
+    val wave: Wave?,
     /** The set was saved after the last export, so what plays is not what is in Live. */
     val stale: Boolean,
     val next: List<Note>,
     /** Every stage is ticked and only closing or releasing is left. */
     val ready: Boolean,
-)
-
-/** A note's place on the waveform of the version it was written about. */
-data class NotePin(
-    val versionId: Long,
-    val at: Double,
-    val label: String,
-    val done: Boolean,
-    val style: String,
-)
+    /** One of the two EP tracks in focus. A single is always what you work on, so it doesn't say so. */
+    val inFocus: Boolean,
+) {
+    /** Each stage's worth and how full it is, for the outer circle of the ring. */
+    val arcs get() = cells.joinToString("|") { "${it.weight}:${it.filled}" }
+    val sectionsDone get() = track.sections.count { it.done }
+}
 
 data class ProjectView(
     val standing: Standing,
     val tracks: List<TrackView>,
-    val paceLine: String,
+    /** Its date, and where it is heading. */
+    val dueLine: String,
+    val dueShort: String,
 ) {
     val project get() = standing.project
     val percent get() = standing.percent
     val closed get() = tracks.count { it.track.locked }
+
+    val stages get() = Stage.of(project.kind).joinToString("|") { "${it.label}:${it.weight(project.kind)}" }
+
+    /** Its tracks as one row of waveforms; a track with no export leaves an empty place. */
+    val waves get() = tracks.joinToString(";") { it.wave?.outline.orEmpty() }
+    val playable get() = tracks.mapNotNull { it.latest?.id }.joinToString(",")
+
+    /** A single's artwork is a stage of its track, an EP's a step of its own. */
+    val artworkDone get() = if (project.kind == ProjectKind.EP) project.artworkDone else artworkOfTracks
+    private val artworkOfTracks get() = tracks.isNotEmpty() && tracks.all { Progress.isDone(Stage.ARTWORK, it.track) }
+
+    /** For a single: everything but the artwork is ticked. */
+    val musicDone get() = tracks.isNotEmpty() && tracks.all { view -> view.cells.all { it.done || it.stage == Stage.ARTWORK } }
 
     /** Whether releasing would go through, so the button only shows up when it works. */
     val ready get() = tracks.isNotEmpty() && if (project.kind == ProjectKind.EP) readyEp else tracks.all { it.ready || it.track.locked }
@@ -65,6 +89,7 @@ class Views(
     private val versions: VersionStore,
     private val notes: NoteStore,
     private val format: Format,
+    private val clock: Clock,
 ) {
     fun track(
         track: Track,
@@ -79,9 +104,11 @@ class Views(
             cells = Stage.of(kind).map { cell(it, track, kind, current) },
             now = now(track, current, kind),
             latest = latest,
+            wave = latest?.let { wave(track, it) },
             stale = isStale(track, latest),
             next = open.sortedBy { it.kind != NoteKind.FIX },
             ready = current == null && !track.locked,
+            inFocus = track.focused && !track.locked && kind == ProjectKind.EP,
         )
     }
 
@@ -116,23 +143,35 @@ class Views(
         return latest == null || ChronoUnit.HOURS.between(latest.exportedAt, saved) >= 1
     }
 
-    fun pins(
-        written: List<Note>,
-        shown: Version?,
-    ): List<NotePin> =
-        written.filter { it.versionId != null && it.versionId == shown?.id }.mapNotNull { note ->
-            note.atSeconds?.let { at ->
-                val left = if (shown!!.seconds > 0) at * FULL / shown.seconds else 0.0
-                NotePin(shown.id, at, "${format.length(at)} ${note.body}", note.done, "left:$left%")
-            }
-        }
+    fun wave(
+        track: Track?,
+        version: Version,
+    ) = Wave(
+        versionId = version.id,
+        seconds = version.seconds,
+        outline = Drawing.outline(version.peaks).joinToString(","),
+        written = track?.let { Drawing.written(it, version.seconds) } ?: 1.0,
+    )
 
     fun project(standing: Standing) =
-        ProjectView(standing, standing.tracks.map { track(it, standing.project.kind) }, paceLine(standing.pace))
+        ProjectView(standing, standing.tracks.map { track(it, standing.project.kind) }, dueLine(standing), dueShort(standing))
 
-    private fun paceLine(pace: Pace): String {
-        val left = if (pace.daysLeft < 0) "${format.count(-pace.daysLeft, "day")} over" else "${format.count(pace.daysLeft, "day")} left"
-        val steady = "$left. A steady pace would be at ${pace.planned}% today."
+    /** Whether a track was worked on, for each of the last two months' days, oldest first. */
+    fun lastDays(sessions: List<LocalDate>): List<Boolean> {
+        val worked = sessions.toSet()
+        val today = LocalDate.now(clock)
+        return (DAYS_SHOWN - 1 downTo 0L).map { today.minusDays(it) in worked }
+    }
+
+    private fun dueShort(standing: Standing): String {
+        val left = standing.pace.daysLeft
+        val time = if (left < 0) "${format.count(-left, "day")} over" else "${format.count(left, "day")} left"
+        return "Due ${format.day(standing.project.deadline)}, $time."
+    }
+
+    private fun dueLine(standing: Standing): String {
+        val pace = standing.pace
+        val steady = "${dueShort(standing)} A steady pace would be at ${pace.planned}% today."
         val landsOn = pace.landsOn ?: return steady
         val verdict =
             when {
@@ -145,5 +184,6 @@ class Views(
 
     private companion object {
         const val FULL = 100
+        const val DAYS_SHOWN = 60L
     }
 }

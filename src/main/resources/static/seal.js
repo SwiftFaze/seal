@@ -1,9 +1,12 @@
-// The player deck, the waveforms, and dragging tracks into order. The deck lives outside #page, which is all that
+// The player deck and everything clickable; contour.js does the drawing. The deck lives outside #page, which is all that
 // htmx swaps, so playback carries on from page to page.
 (function () {
   'use strict';
 
   var $ = function (id) { return document.getElementById(id); };
+  var drawing = window.Contour;
+  var view = drawing.state;   // what the drawings show: the lane, to-do or moment that is picked
+  var clock = drawing.clock;
   var deck = $('deck');
   var a = $('audio-a');
   var b = $('audio-b');
@@ -15,11 +18,6 @@
 
   function live() { return side === 'a' ? a : b; }
   function shownId() { return side === 'a' ? playing : other; }
-
-  function clock(seconds) {
-    var whole = Math.max(0, Math.floor(seconds || 0));
-    return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
-  }
 
   function load(id) {
     if (info[id]) return Promise.resolve(info[id]);
@@ -131,7 +129,6 @@
       $('deck-title').textContent = data.track;
       $('deck-title').href = data.trackId ? '/tracks/' + data.trackId + '?version=' + id : '/unsorted';
       $('deck-file').textContent = data.fileName;
-      $('deck-length').textContent = clock(data.seconds);
       var at = queue.indexOf(playing);
       $('deck-previous').hidden = $('deck-next').hidden = at < 0;
       $('deck-previous').disabled = at <= 0;
@@ -145,9 +142,10 @@
     if (next) play(next, 0);
   }
 
-  // ---- Waveforms
+  // ---- Showing where it is
 
-  function paint(canvas, peaks, share) {
+  function paintDeck(peaks, share) {
+    var canvas = $('deck-wave');
     var width = canvas.clientWidth;
     var height = canvas.clientHeight;
     if (!width || !height) return;
@@ -157,9 +155,7 @@
       canvas.height = Math.round(height * scale);
     }
     var pen = canvas.getContext('2d');
-    var style = getComputedStyle(canvas);
-    var red = style.getPropertyValue('--red');
-    var rest = style.getPropertyValue('--line-strong');
+    var colours = drawing.colours();
     pen.setTransform(scale, 0, 0, scale, 0, 0);
     pen.clearRect(0, 0, width, height);
     var bars = Math.floor(width / 3);
@@ -168,9 +164,9 @@
       var to = Math.max(from + 1, Math.floor((i + 1) * peaks.length / bars));
       var loudest = 0;
       for (var j = from; j < to; j++) loudest = Math.max(loudest, peaks[j]);
-      var tall = Math.max(1, loudest / 100 * height);
-      pen.fillStyle = i / bars < share ? red : rest;
-      pen.fillRect(i * 3, (height - tall) / 2, 2, tall);
+      var tall = Math.max(1.5, loudest / 100 * height * 0.9);
+      pen.fillStyle = i / bars < share ? colours.red : colours.strong;
+      pen.fillRect(i * 3, (height - tall) / 2, 1.5, tall);
     }
   }
 
@@ -180,69 +176,222 @@
     canvas.setAttribute('aria-valuetext', clock(now) + ' of ' + clock(length));
   }
 
-  function page() {
-    var box = document.querySelector('.listen');
-    if (!box) return null;
-    if (!box.peaks) box.peaks = box.dataset.peaks.split(',').map(Number);
-    return { id: box.dataset.version, seconds: Number(box.dataset.seconds), peaks: box.peaks, canvas: $('listen-wave') };
+  /** The track page's ring, when it has something to play. */
+  function ring() {
+    var canvas = $('ring');
+    if (!canvas || !canvas.dataset.version) return null;
+    return { canvas: canvas, id: canvas.dataset.version, seconds: Number(canvas.dataset.seconds), closed: canvas.dataset.closed === 'true' };
+  }
+
+  /** Where this page's track is: playing, or where it would start. */
+  function where(here) {
+    return here.id === shownId() ? live().currentTime : view.moment || 0;
   }
 
   function draw() {
     var id = shownId();
     var now = live().currentTime;
-    if (id && info[id]) {
-      paint($('deck-wave'), info[id].peaks, now / info[id].seconds);
-      slider($('deck-wave'), now, info[id].seconds);
-      $('deck-time').textContent = clock(now);
-    }
-    var here = page();
-    if (here) {
-      var mine = here.id === id ? now : (Number(here.canvas.dataset.at) || 0);
-      paint(here.canvas, here.peaks, mine / here.seconds);
-      slider(here.canvas, mine, here.seconds);
-    }
     var paused = live().paused;
-    $('deck-play').textContent = paused ? 'Play' : 'Pause';
-    $('deck-play').setAttribute('aria-label', paused ? 'Play' : 'Pause');
-    document.querySelectorAll('.play').forEach(function (button) {
-      var on = button.dataset.play === id && !paused;
-      button.classList.toggle('playing', on);
-      button.textContent = on ? 'Pause' : 'Play';
+    view.version = id;
+    view.at = now;
+    view.playing = !paused;
+    if (id && info[id]) {
+      paintDeck(info[id].peaks, now / info[id].seconds);
+      slider($('deck-wave'), now, info[id].seconds);
+      $('deck-time').textContent = clock(now) + ' / ' + clock(info[id].seconds);
+    }
+    var here = ring();
+    if (here) slider(here.canvas, where(here), here.seconds);
+    showButton($('deck-play'), !paused, '');
+    document.querySelectorAll('[data-play]').forEach(function (button) {
+      if (button.dataset.name) showButton(button, button.dataset.play === id && !paused, ' ' + button.dataset.name);
     });
+    if ($('times-now')) $('times-now').textContent = clock(now);
+    drawing.draw();
+  }
+
+  function showButton(button, on, name) {
+    var label = (on ? 'Pause' : 'Play') + name;
+    if (button.getAttribute('aria-label') === label && button.classList.contains('on') === on) return;
+    button.classList.toggle('on', on);
+    button.setAttribute('aria-label', label);
   }
 
   function tick() {
-    if (!live().paused) draw();
+    if (live().paused) { ticking = false; return; }
+    draw();
+    requestAnimationFrame(tick);
+  }
+  var ticking = false;
+  function follow() {
+    draw();
+    if (ticking || live().paused) return;
+    ticking = true;
     requestAnimationFrame(tick);
   }
 
-  function at(canvas, event, seconds) {
+  function along(canvas, event, seconds) {
     var box = canvas.getBoundingClientRect();
     return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * seconds;
   }
 
-  // Clicking the track's waveform goes there, and offers that moment to the note being written.
+  // ---- The lane in the sight on Now, and what is next on it
+
+  function pick(id) {
+    var docks = document.querySelectorAll('[data-dock]');
+    if (!docks.length) return;
+    var lanes = Array.prototype.slice.call(document.querySelectorAll('[data-pick="dock"] .lane'));
+    var has = function (wanted) { return lanes.some(function (lane) { return lane.dataset.lane === wanted; }); };
+    if (!has(id)) {
+      var first = lanes.filter(function (lane) { return lane.dataset.focus === 'true'; })[0] ||
+        lanes.filter(function (lane) { return lane.dataset.closed !== 'true'; })[0] || lanes[0];
+      id = first ? first.dataset.lane : '';
+    }
+    view.picked = id;
+    docks.forEach(function (dock) { dock.hidden = dock.dataset.dock !== id; });
+    drawing.draw();
+  }
+
+  // ---- The ring: going to a moment, and pinning the next note to it
+
   function goTo(here, seconds) {
-    if (here.id === shownId()) seek(seconds); else here.canvas.dataset.at = seconds;
-    pinNote(seconds);
+    if (here.id === shownId()) seek(seconds);
+    pinNote(here, seconds);
+  }
+
+  function pinNote(here, seconds) {
+    view.moment = seconds;
+    if (seconds !== null) pickNote(null);
+    var field = $('note-seconds');
+    if (field) {
+      field.value = seconds === null ? '' : seconds.toFixed(2);
+      var words = seconds === null ? 'What do you hear?' : 'What do you hear at ' + clock(seconds) + '?';
+      $('note-body').placeholder = words;
+      $('note-body').setAttribute('aria-label', words);
+    }
     draw();
   }
 
-  function pinNote(seconds) {
-    var field = $('note-seconds');
-    if (!field) return;
-    var button = $('note-moment');
-    field.form.hidden = false;
-    document.querySelector('.note-hint').hidden = true;
-    field.value = seconds === null ? '' : seconds.toFixed(2);
-    button.textContent = seconds === null ? 'Whole track' : 'At ' + clock(seconds);
-    button.setAttribute('aria-pressed', String(seconds !== null));
+  function pickNote(id) {
+    view.note = id;
+    document.querySelectorAll('[data-moment]').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.moment === id));
+    });
+    drawing.draw();
   }
+
+  /** A to-do or note was chosen: the sight goes there, and so does the track. */
+  function goToNote(id) {
+    var note = document.querySelector('[data-note="' + id + '"]');
+    var here = ring();
+    if (!note || !here) return;
+    pinNote(here, null);
+    var seconds = Number(note.dataset.at);
+    if (here.id === shownId()) seek(seconds); else here.canvas.dataset.from = seconds;
+    pickNote(id);
+  }
+
+  function clickRing(here, event) {
+    var spot = drawing.onRing(here.canvas, event);
+    var seconds = Math.min(spot.turn, 0.999) * here.seconds;
+    delete here.canvas.dataset.from;
+    if (view.marks) mark(here, seconds);
+    else if (spot.note) goToNote(spot.note);
+    else {
+      goTo(here, seconds);
+      if ($('note-body')) $('note-body').focus({ preventScroll: true });
+    }
+  }
+
+  // ---- Setting where each section starts: one click on the ring per section
+
+  function setMarks(marks) {
+    view.marks = marks;
+    view.hover = null;
+    if (!$('times')) return drawing.draw();
+    $('times').hidden = !marks;
+    $('times-off').hidden = !!marks;
+    if (marks) {
+      $('times-name').textContent = drawing.sections()[marks.length].name;
+      $('times-undo').hidden = marks.length < 2;
+      showTimesButtons();
+    }
+    drawing.draw();
+  }
+
+  function showTimesButtons() {
+    if (!view.marks || !$('times')) return;
+    var playingHere = ring() && ring().id === shownId();
+    $('times-here').hidden = !playingHere;
+    $('times-listen').hidden = playingHere;
+  }
+
+  function mark(here, seconds) {
+    var names = drawing.sections();
+    var before = view.marks[view.marks.length - 1];
+    if (seconds <= before + 0.5) {
+      say(names[view.marks.length].name + ' has to start after ' + names[view.marks.length - 1].name + '.');
+      return;
+    }
+    var marks = view.marks.concat(Math.round(seconds * 100) / 100);
+    if (marks.length === names.length) sendMarks(marks); else setMarks(marks);
+  }
+
+  function sendMarks(marks) {
+    var form = $('times');
+    form.elements.starts.value = marks.join(',');
+    form.requestSubmit();
+  }
+
+  // ---- Short messages at the bottom; a refusal stays longer
+
+  function say(words) {
+    var line = document.createElement('p');
+    line.className = 'say';
+    line.setAttribute('role', 'status');
+    line.textContent = words;
+    $('page').appendChild(line);
+    fade();
+  }
+
+  function fade() {
+    var lines = document.querySelectorAll('.say');
+    lines.forEach(function (line, i) {
+      if (i < lines.length - 1) line.remove();
+      else if (!line.dataset.seen) {
+        line.dataset.seen = 'yes';
+        setTimeout(function () { line.remove(); }, line.classList.contains('problem') ? 9000 : 3600);
+      }
+    });
+  }
+
+  // ---- After every new page or saved form
+
+  var path = null;
+
+  function arrive() {
+    if (path !== window.location.pathname) {
+      path = window.location.pathname;
+      view.note = null;
+      view.marks = null;
+    }
+    view.moment = null;
+    if (view.marks) setMarks(null);
+    var movable = document.querySelectorAll('.lanes[data-order] .lane');
+    movable.forEach(function (lane) { lane.draggable = document.body.classList.contains('editing'); });
+    pick(view.picked);
+    if (wanted) goToNote(wanted);
+    wanted = null;
+    pickNote(view.note);
+    fade();
+    draw();
+  }
+  var wanted = null;          // the to-do to show once its track's page is there
 
   // ---- Track order
 
   function sendOrder(list) {
-    var order = Array.prototype.map.call(list.children, function (row) { return row.dataset.id; });
+    var order = Array.prototype.map.call(list.querySelectorAll('.lane'), function (row) { return row.dataset.lane; });
     window.htmx.ajax('POST', list.dataset.order, {
       source: list, target: '#page', select: '#page', swap: 'outerHTML', values: { order: order.join(',') }
     });
@@ -251,22 +400,23 @@
   var dragged = null;
 
   document.addEventListener('dragstart', function (event) {
-    var row = event.target.closest ? event.target.closest('.order > li[draggable="true"]') : null;
+    var row = event.target.closest ? event.target.closest('.lane[draggable="true"]') : null;
     if (!row || !document.body.classList.contains('editing')) return;
     dragged = row;
     row.classList.add('dragged');
     event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', row.dataset.id);
+    event.dataTransfer.setData('text/plain', row.dataset.lane);
   });
 
   document.addEventListener('dragover', function (event) {
     if (!dragged) return;
-    var row = event.target.closest('.order > li');
+    var row = event.target.closest('.lane');
     if (!row || row.parentNode !== dragged.parentNode) return;
     event.preventDefault();
     if (row === dragged) return;
     var box = row.getBoundingClientRect();
     row.parentNode.insertBefore(dragged, event.clientY > box.top + box.height / 2 ? row.nextSibling : row);
+    drawing.draw();
   });
 
   document.addEventListener('drop', function (event) { if (dragged) event.preventDefault(); });
@@ -286,10 +436,13 @@
   function setEditing(on) {
     editedPage = on ? window.location.pathname : null;
     document.body.classList.toggle('editing', on);
+    document.querySelectorAll('.lanes[data-order] .lane').forEach(function (lane) { lane.draggable = on; });
+    draw();
   }
 
   document.addEventListener('htmx:afterSettle', function () {
     if (editedPage && editedPage !== window.location.pathname) setEditing(false);
+    arrive();
   });
 
   // ---- Dialogs. A refused form keeps its dialog open, with the reason in it and everything you typed.
@@ -299,7 +452,7 @@
     var dialog = form && form.closest('dialog[open]');
     if (!dialog) return;
     var answer = new DOMParser().parseFromString(event.detail.xhr.responseText, 'text/html');
-    var problem = answer.querySelector('.message.problem');
+    var problem = answer.querySelector('.say.problem');
     if (!problem) return;
     event.detail.shouldSwap = false;
     var line = dialog.querySelector('.problem');
@@ -307,16 +460,29 @@
     line.hidden = false;
   });
 
+  function openDialog(button) {
+    var dialog = $(button.dataset.open);
+    // data-fill-name="..." puts that in the dialog's "name" field.
+    Object.keys(button.dataset).forEach(function (key) {
+      if (key.indexOf('fill') !== 0) return;
+      var name = key.charAt(4).toLowerCase() + key.slice(5);
+      dialog.querySelector('[name="' + name + '"]').value = button.dataset[key];
+    });
+    dialog.showModal();
+  }
+
   // ---- Everything clickable
 
   document.addEventListener('click', function (event) {
+    var link = event.target.closest('[data-goto]');
+    if (link) wanted = link.dataset.goto;
     var button = event.target.closest('button, canvas');
-    if (!button) return;
+    if (!button) return clickRow(event);
     var data = button.dataset;
     if (data.edit !== undefined) {
       setEditing(!document.body.classList.contains('editing'));
     } else if (data.open) {
-      $(data.open).showModal();
+      openDialog(button);
     } else if (data.close !== undefined) {
       button.closest('dialog').close();
     } else if (data.queue) {
@@ -325,35 +491,85 @@
     } else if (data.compare) {
       compare(data.compare, data.with);
     } else if (data.play) {
-      if (data.at !== undefined) { queue = []; play(data.play, Number(data.at)); }
-      else playButton(data.play);
+      playButton(data.play);
     } else if (data.move) {
-      move(button.closest('li'), Number(data.move));
+      move(button.closest('.lane'), Number(data.move));
     } else if (data.embed) {
       embed(button);
-    } else if (button.id === 'note-moment') {
-      var here = page();
-      if (button.getAttribute('aria-pressed') === 'true') pinNote(null);
-      else pinNote(here && here.id === shownId() ? live().currentTime : Number(here.canvas.dataset.at) || 0);
-    } else if (button.id === 'listen-wave') {
-      goTo(page(), at(button, event, page().seconds));
+    } else if (data.moment) {
+      goToNote(data.moment);
+    } else if (button.id === 'ring' && ring()) {
+      clickRing(ring(), event);
     } else if (button.id === 'deck-wave' && info[shownId()]) {
-      seek(at(button, event, info[shownId()].seconds));
+      seek(along(button, event, info[shownId()].seconds));
+    } else if (button.id.indexOf('times-') === 0) {
+      clickTimes(button.id);
+    } else if (button.dataset.draw) {
+      clickRow(event);
     }
   });
 
+  function clickTimes(id) {
+    if (id === 'times-start') { pinNote(ring(), null); pickNote(null); setMarks([0]); }
+    if (id === 'times-stop') setMarks(null);
+    if (id === 'times-undo') setMarks(view.marks.slice(0, -1));
+    if (id === 'times-skip') sendMarks(view.marks);
+    if (id === 'times-here') mark(ring(), live().currentTime);
+  }
+
+  // A lane on Now is picked; any other row opens what it is about.
+  function clickRow(event) {
+    if (event.target.closest('a, button, input, select, label, form, dialog')) return;
+    var lane = event.target.closest('.lane');
+    if (lane && lane.parentNode.dataset.pick === 'dock') return pick(lane.dataset.lane);
+    var row = lane || event.target.closest('.vr.pick');
+    if (row) row.querySelector('a').click();
+  }
+
+  document.addEventListener('focusin', function (event) {
+    var lane = event.target.closest('[data-pick="dock"] .lane');
+    if (lane && event.target.matches(':focus-visible')) pick(lane.dataset.lane);
+  });
+
+  document.addEventListener('pointermove', function (event) {
+    if (!view.marks) return;
+    var over = event.target.id === 'ring' ? drawing.onRing(event.target, event).turn : null;
+    if (over !== view.hover) { view.hover = over; drawing.draw(); }
+  });
+
+  // The vault's search also finds tracks that are on a project.
+  document.addEventListener('input', function (event) {
+    if (event.target.id !== 'find') return;
+    var words = event.target.value.trim().toLowerCase();
+    document.querySelectorAll('[data-found]').forEach(function (group) {
+      var found = 0;
+      group.querySelectorAll('.vr').forEach(function (row) {
+        row.hidden = row.dataset.name.toLowerCase().indexOf(words) < 0;
+        if (!row.hidden) found++;
+      });
+      var none = group.querySelector('[data-none]');
+      if (none) {
+        none.hidden = found > 0;
+        if (!none.dataset.empty || none.dataset.empty === 'false') none.textContent = 'No track by that name in the vault.';
+      }
+      if (group.dataset.found === 'searching') group.hidden = !words || !found;
+    });
+    drawing.draw();
+  });
+
   function playButton(id) {
-    var here = page();
+    var here = ring();
     var fresh = shownId() !== id;
     if (fresh && queue.indexOf(id) < 0) queue = [];
-    if (fresh && here && here.id === id && here.canvas.dataset.at) play(id, Number(here.canvas.dataset.at));
+    var from = here && here.id === id ? view.moment !== null ? view.moment : Number(here.canvas.dataset.from) || 0 : 0;
+    if (fresh && from) play(id, from);
     else toggle(id);
   }
 
   function move(row, by) {
     var list = row.parentNode;
     var neighbour = by < 0 ? row.previousElementSibling : row.nextElementSibling;
-    if (!neighbour) return;
+    if (!neighbour || !neighbour.classList.contains('lane')) return;
     list.insertBefore(row, by < 0 ? neighbour : neighbour.nextSibling);
     sendOrder(list);
   }
@@ -384,7 +600,9 @@
 
   a.addEventListener('ended', function () { if (!other) step(1); });
   [a, b].forEach(function (audio) {
-    ['play', 'pause', 'seeked', 'loadedmetadata', 'ended'].forEach(function (name) { audio.addEventListener(name, draw); });
+    ['play', 'pause', 'seeked', 'loadedmetadata', 'ended'].forEach(function (name) {
+      audio.addEventListener(name, function () { follow(); showTimesButtons(); });
+    });
     audio.addEventListener('error', function () {
       if (audio.getAttribute('src') && audio === live()) $('deck-file').textContent = "This file can't be played.";
     });
@@ -392,20 +610,23 @@
 
   // Space plays and pauses, unless something that uses it has the focus.
   document.addEventListener('keydown', function (event) {
-    var wave = event.target.closest && event.target.closest('.wave');
+    var wave = event.target.id === 'ring' || event.target.id === 'deck-wave' ? event.target : null;
     if (wave && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault();
       var by = event.key === 'ArrowLeft' ? -5 : 5;
-      var here = page();
-      if (wave.id === 'listen-wave') {
-        var from = here.id === shownId() ? live().currentTime : Number(here.canvas.dataset.at) || 0;
-        goTo(here, Math.min(here.seconds, Math.max(0, from + by)));
+      var here = ring();
+      if (wave.id === 'ring') {
+        if (here) goTo(here, Math.min(here.seconds, Math.max(0, where(here) + by)));
       } else if (info[shownId()]) {
         seek(Math.min(info[shownId()].seconds, Math.max(0, live().currentTime + by)));
       }
     } else if (event.key === ' ' && playing && !event.target.closest('input, textarea, select, button, summary, a, iframe')) {
       event.preventDefault();
       toggle();
+    } else if (event.key === 'Escape' && ring() && !document.querySelector('dialog[open]')) {
+      if (view.marks) setMarks(null);
+      pinNote(ring(), null);
+      pickNote(null);
     }
   });
 
@@ -423,13 +644,11 @@
     var source = event.detail.requestConfig && event.detail.requestConfig.elt;
     if (source && source.tagName === 'A') window.scrollTo(0, 0);
   });
-  document.addEventListener('htmx:afterSettle', draw);
   document.addEventListener('htmx:sendError', function () {
     window.alert("Seal isn't running. Start it again from the Start menu.");
   });
   document.addEventListener('seal:theme', draw);
   window.addEventListener('resize', draw);
 
-  draw();
-  tick();
+  arrive();
 })();

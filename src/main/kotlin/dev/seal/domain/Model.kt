@@ -31,6 +31,8 @@ data class Section(
     val id: Long,
     val name: String,
     val done: Boolean,
+    /** Where it starts in the track, in seconds. */
+    val startsAt: Double? = null,
 )
 
 data class Track(
@@ -44,12 +46,17 @@ data class Track(
     val lastSavedAt: LocalDateTime?,
     val stages: Set<Stage>,
     val sections: List<Section>,
+    val leftClosedAt: LocalDateTime? = null,
 ) {
     val locked: Boolean get() = lockedAt != null
     val focused: Boolean get() = focusedAt != null
 
-    /** Saved in Live after it was closed here. */
-    val reopened: Boolean get() = lockedAt != null && lastSavedAt?.isAfter(lockedAt) == true
+    /** Saved in Live after it was closed here, and not yet answered with "leave it closed". */
+    val reopened: Boolean
+        get() {
+            val closed = listOfNotNull(lockedAt, leftClosedAt).takeIf { locked }?.max() ?: return false
+            return lastSavedAt?.isAfter(closed) == true
+        }
 }
 
 /** One exported WAV, copied into Seal's library so exporting over the file never loses it. */

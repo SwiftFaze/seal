@@ -16,7 +16,6 @@ import org.springframework.web.servlet.HandlerInterceptor
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
-import java.net.URI
 
 /** What the top bar shows on every page. */
 data class Bar(
@@ -43,7 +42,7 @@ class EveryPage(
         redirect: RedirectAttributes,
     ): String {
         redirect.addFlashAttribute("problem", broken.message)
-        return "redirect:" + if (request.method == "GET") "/" else pageOf(request)
+        return "redirect:" + if (request.method == "GET") "/" else request.sentFrom() ?: "/"
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException::class)
@@ -51,12 +50,6 @@ class EveryPage(
         request: HttpServletRequest,
         redirect: RedirectAttributes,
     ): String = refused(RuleBroken("That file is over 600 MB, more than Seal takes."), request, redirect)
-
-    /** Only the path, so a forged Referer can't lead off this computer. */
-    private fun pageOf(request: HttpServletRequest): String {
-        val path = request.getHeader("Referer")?.let { runCatching { URI(it).rawPath }.getOrNull() }
-        return path?.takeIf { it.startsWith("/") && !it.startsWith("//") } ?: "/"
-    }
 }
 
 /** Any change can move a percentage, so today's is noted after each one. */

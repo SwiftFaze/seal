@@ -13,6 +13,7 @@ import dev.seal.domain.Version
 import dev.seal.store.Export
 import dev.seal.store.NoteStore
 import dev.seal.store.ProjectStore
+import dev.seal.store.SectionStore
 import dev.seal.store.TrackStore
 import dev.seal.store.VersionStore
 import org.springframework.stereotype.Service
@@ -25,6 +26,7 @@ import java.time.LocalDateTime
 @Service
 class TrackService(
     private val tracks: TrackStore,
+    private val sections: SectionStore,
     private val projects: ProjectStore,
     private val versions: VersionStore,
     private val notes: NoteStore,
@@ -66,7 +68,7 @@ class TrackService(
             throw RuleBroken("Polish is done when its fixes are. Finish the list, or take something off it.")
         }
         if (stage == Stage.ARRANGEMENT && track.sections.isNotEmpty()) {
-            track.sections.forEach { tracks.setSection(id, it.id, done) }
+            track.sections.forEach { sections.setDone(id, it.id, done) }
         } else {
             tracks.setStage(id, stage, done)
         }
@@ -76,7 +78,7 @@ class TrackService(
         id: Long,
         sectionId: Long,
         done: Boolean,
-    ) = tracks.setSection(open(id).id, sectionId, done)
+    ) = sections.setDone(open(id).id, sectionId, done)
 
     @Transactional
     fun addSection(
@@ -85,13 +87,25 @@ class TrackService(
     ) {
         val track = open(id)
         if (track.sections.size >= MAX_SECTIONS) throw RuleBroken("$MAX_SECTIONS sections is plenty.")
-        tracks.addSection(track.id, required(name, "Give the section a name."))
+        sections.add(track.id, required(name, "Give the section a name."))
     }
 
     fun deleteSection(
         id: Long,
         sectionId: Long,
-    ) = tracks.deleteSection(open(id).id, sectionId)
+    ) = sections.delete(open(id).id, sectionId)
+
+    /** Sets where the first sections start; the ones after them aren't in an export yet. */
+    @Transactional
+    fun setSectionStarts(
+        id: Long,
+        starts: List<Double>,
+    ) {
+        val track = open(id)
+        val inOrder = starts.firstOrNull() == 0.0 && starts.zipWithNext().all { (one, next) -> next > one }
+        if (!inOrder || starts.size > track.sections.size) throw RuleBroken("Each section has to start after the one before it.")
+        track.sections.forEachIndexed { index, section -> sections.setStart(id, section.id, starts.getOrNull(index)) }
+    }
 
     // ---- Focus and closing
 
@@ -140,6 +154,11 @@ class TrackService(
         val why = required(reason, "Say why you're reopening it. That's the whole point of the lock.")
         tracks.lock(id, null)
         tracks.addEvent(TrackEvent(id, EventKind.UNLOCKED, now(), why))
+    }
+
+    /** The answer to a closed track that was saved again. */
+    fun leaveClosed(id: Long) {
+        if (get(id).locked) tracks.leaveClosed(id, now())
     }
 
     // ---- Versions and folders

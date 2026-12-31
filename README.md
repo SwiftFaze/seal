@@ -14,11 +14,12 @@ same cut-off early: once a track's stages are done you close it, and from then o
   them, or compare two at the same moment.
 - **Knows which track a file is.** `AB12-fixed.wav` and `AB122.wav` belong to `AB12 Project`. Anything unclear waits under
   *Unsorted*.
-- **Notes on the waveform.** Pin a note or a to-do to a moment. To-dos stay with the track from one export to the next.
+- **The track as a ring.** Its waveform goes once round a circle. Click it to pin a to-do to a moment, and set where each
+  section starts to see which part isn't written yet. To-dos stay with the track from one export to the next.
 - **Stages that add up to a percentage**, with a polish list that ends at five fixes.
-- **Pages open clean.** *Edit* brings out the controls; playing, comparing, ticking
-  stages and to-dos, writing notes, and adding projects, tracks and inspiration don't need it.
-- **Closing.** Reopening a closed track takes a written reason, and Seal notices when you save one in Live anyway. Ideas
+- **Pages open clean.** *Edit* brings out the controls. Playing, comparing, ticking stages and to-dos, writing
+  notes, and adding projects, tracks and inspiration don't need it.
+- **Closing.** Reopening a closed track takes a written reason, and Seal asks when you save one in Live anyway. Ideas
   that come too late go under *After release*.
 - **One EP and one single at a time**, and at most two EP tracks in focus. Everything else is in the vault, where nothing
   nags you.
@@ -63,5 +64,6 @@ a proxy or on a network as it is.
 ```
 
 Kotlin, Spring Boot, Thymeleaf with htmx, and SQLite. `domain` holds the rules and knows no framework, `store` the SQL,
-`service` the use cases, `web` the pages. The look and the player come from
-[Starve](https://github.com/SwiftFaze/Starve). Fonts are under the SIL Open Font License (`static/fonts/OFL*.txt`).
+`service` the use cases, `web` the pages. `static/contour.js` draws the waveforms. The player comes from
+[Starve](https://github.com/SwiftFaze/Starve). Instrument Sans and DM Mono are under the SIL Open Font License
+(`static/fonts/OFL-*.txt`).

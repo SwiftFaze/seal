@@ -41,6 +41,7 @@ class TrackStore(
             lastSavedAt = rs.time("last_saved_at"),
             stages = emptySet(),
             sections = emptyList(),
+            leftClosedAt = rs.time("left_closed_at"),
         )
 
     /** Adds stages and sections once the tracks are read, because the one connection cannot run nested queries. */
@@ -52,7 +53,7 @@ class TrackStore(
         val sections =
             jdbc
                 .list("SELECT * FROM track_sections ORDER BY position, id") {
-                    it.getLong("track_id") to Section(it.getLong("id"), it.getString("name"), it.getBoolean("done"))
+                    it.getLong("track_id") to Section(it.getLong("id"), it.getString("name"), it.getBoolean("done"), it.number("starts_at"))
                 }.groupBy({ it.first }, { it.second })
         return tracks.map { it.copy(stages = stages[it.id].orEmpty().toSet(), sections = sections[it.id].orEmpty()) }
     }
@@ -92,6 +93,13 @@ class TrackStore(
         jdbc.run("UPDATE tracks SET locked_at = ? WHERE id = ?", at, id)
     }
 
+    fun leaveClosed(
+        id: Long,
+        at: LocalDateTime,
+    ) {
+        jdbc.run("UPDATE tracks SET left_closed_at = ? WHERE id = ?", at, id)
+    }
+
     fun delete(id: Long) {
         jdbc.run("DELETE FROM tracks WHERE id = ?", id)
     }
@@ -110,34 +118,6 @@ class TrackStore(
             id,
             stage,
         )
-    }
-
-    fun addSection(
-        trackId: Long,
-        name: String,
-    ) {
-        jdbc.run(
-            "INSERT INTO track_sections (track_id, name, position) " +
-                "SELECT ?, ?, COALESCE(MAX(position), 0) + 1 FROM track_sections WHERE track_id = ?",
-            trackId,
-            name,
-            trackId,
-        )
-    }
-
-    fun setSection(
-        trackId: Long,
-        sectionId: Long,
-        done: Boolean,
-    ) {
-        jdbc.run("UPDATE track_sections SET done = ? WHERE id = ? AND track_id = ?", done, sectionId, trackId)
-    }
-
-    fun deleteSection(
-        trackId: Long,
-        sectionId: Long,
-    ) {
-        jdbc.run("DELETE FROM track_sections WHERE id = ? AND track_id = ?", sectionId, trackId)
     }
 
     // ---- Ableton folders and saves

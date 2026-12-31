@@ -1,49 +1,51 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Board', 'board', 'Board', ~{::content})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Board', 'board', ~{::content})}">
 <body>
 <th:block th:fragment="content">
-  <div class="row between title"><h1>Board</h1>
-    <div class="row"><button type="button" class="filled" data-open="new-link">Add link</button><button type="button" data-open="new-file">Add image or sound</button><th:block th:if="${!#lists.isEmpty(items)}"><button type="button" data-edit><span class="v">Edit</span><span class="e">Done</span></button></th:block></div>
+  <div class="top"><div><h1>Board</h1></div>
+    <div class="row end"><th:block th:if="${!#lists.isEmpty(items)}"><button type="button" data-edit><span class="v">Edit</span><span class="e">Done</span></button></th:block><button type="button" data-open="new-file">Add image or sound</button><button type="button" class="solid" data-open="new-link">Add link</button></div>
   </div>
-  <div class="tiles wide">
+  <div class="tiles">
     <figure th:each="p : ${items}">
       <img th:if="${p.item.kind.name() == 'IMAGE'}" th:src="@{/board/{id}/file(id=${p.item.id})}" th:alt="${p.item.title}" loading="lazy">
-      <audio th:if="${p.item.kind.name() == 'AUDIO'}" controls preload="none" th:src="@{/board/{id}/file(id=${p.item.id})}"></audio>
-      <button type="button" class="embed" th:if="${p.embed}" th:attr="data-embed=${p.embed},data-title=${p.item.title}">Load player</button>
+      <div class="ph" th:if="${p.item.kind.name() == 'AUDIO'}"><audio controls preload="none" th:src="@{/board/{id}/file(id=${p.item.id})}"></audio></div>
+      <div class="ph" th:if="${p.embed}"><button type="button" th:attr="data-embed=${p.embed},data-title=${p.item.title}">Load player</button></div>
+      <div class="ph" th:if="${p.item.url != null and p.embed == null}"><a class="btn" th:href="${p.item.url}" hx-boost="false" target="_blank" rel="noopener noreferrer">Open link</a></div>
       <figcaption>
-        <a th:if="${p.item.url}" th:href="${p.item.url}" hx-boost="false" target="_blank" rel="noopener noreferrer" th:text="${p.item.title}"></a><span th:unless="${p.item.url}" th:text="${p.item.title}"></span>
+        <p><a th:if="${p.item.url}" th:href="${p.item.url}" hx-boost="false" target="_blank" rel="noopener noreferrer" th:text="${p.item.title}"></a><th:block th:unless="${p.item.url}" th:text="${p.item.title}"></th:block><span class="tag" th:if="${p.item.cover}">Cover</span>
+          <span class="dim" th:if="${p.pinnedTo}" th:text="${'pinned to ' + p.pinnedTo}"></span></p>
         <div class="e">
-          <form class="form" method="post" th:action="@{/board/{id}/pin(id=${p.item.id})}">
-            <label>Pin to<select class="field" name="pin"><th:block th:replace="~{parts :: pins(${p.pin})}"></th:block></select></label>
+          <form class="pinning" method="post" th:action="@{/board/{id}/pin(id=${p.item.id})}">
+            <label>Pin to<select name="pin"><th:block th:replace="~{parts :: pins(${p.pin})}"></th:block></select></label>
             <label class="check" th:if="${p.item.kind.name() == 'IMAGE'}"><input type="checkbox" name="cover" value="true" th:checked="${p.item.cover}"> Could be the cover</label>
-            <button>Save</button>
+            <div class="row"><button>Save</button></div>
           </form>
-          <form method="post" th:action="@{/board/{id}/delete(id=${p.item.id})}" data-confirm="Delete this from the board?"><button class="quiet">Delete</button></form>
+          <form class="plain" method="post" th:action="@{/board/{id}/delete(id=${p.item.id})}" data-confirm="Delete this from the board?"><button class="link">Delete</button></form>
         </div>
       </figcaption>
     </figure>
   </div>
-  <p class="hint" th:if="${#lists.isEmpty(items)}">Empty. Add links, images and sounds that show what this record should sound and look like.</p>
+  <p class="dim" th:if="${#lists.isEmpty(items)}">Empty. Add links, images and sounds that show what this record should sound and look like.</p>
   <dialog id="new-link" aria-labelledby="new-link-title">
-  <form class="form stacked" method="post" action="/board/links">
-    <h2 id="new-link-title">Add a link</h2>
-    <label>Address<input class="field" name="url" type="url" required placeholder="https://" autofocus></label>
-    <p class="hint">YouTube and SoundCloud links play on the board.</p>
-    <label>Title (optional)<input class="field" name="title" maxlength="120"></label>
-    <label>Pin to<select class="field" name="pin"><th:block th:replace="~{parts :: pins('')}"></th:block></select></label>
-    <p class="problem" role="alert" hidden></p>
-    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Add link</button></div>
-  </form>
+    <form method="post" action="/board/links">
+      <h2 id="new-link-title">Add a link</h2>
+      <label>Address<input name="url" type="url" required placeholder="https://" autofocus></label>
+      <p class="dim">YouTube and SoundCloud links play on the board.</p>
+      <label>Title (optional)<input name="title" maxlength="120"></label>
+      <label>Pin to<select name="pin"><th:block th:replace="~{parts :: pins('')}"></th:block></select></label>
+      <p class="problem" role="alert" hidden></p>
+      <div class="row dfoot"><button class="solid">Add link</button><button type="button" data-close>Cancel</button></div>
+    </form>
   </dialog>
   <dialog id="new-file" aria-labelledby="new-file-title">
-  <form class="form stacked" method="post" action="/board/files" enctype="multipart/form-data" hx-encoding="multipart/form-data">
-    <h2 id="new-file-title">Add an image or a sound</h2>
-    <label>File<input class="field" type="file" name="file" required accept="image/png,image/jpeg,image/gif,image/webp,audio/*" autofocus></label>
-    <label>Title (optional)<input class="field" name="title" maxlength="120"></label>
-    <label>Pin to<select class="field" name="pin"><th:block th:replace="~{parts :: pins('')}"></th:block></select></label>
-    <p class="problem" role="alert" hidden></p>
-    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Add to board</button></div>
-  </form>
+    <form method="post" action="/board/files" enctype="multipart/form-data" hx-encoding="multipart/form-data">
+      <h2 id="new-file-title">Add an image or a sound</h2>
+      <label>File<input type="file" name="file" required accept="image/png,image/jpeg,image/gif,image/webp,audio/*" autofocus></label>
+      <label>Title (optional)<input name="title" maxlength="120"></label>
+      <label>Pin to<select name="pin"><th:block th:replace="~{parts :: pins('')}"></th:block></select></label>
+      <p class="problem" role="alert" hidden></p>
+      <div class="row dfoot"><button class="solid">Add to board</button><button type="button" data-close>Cancel</button></div>
+    </form>
   </dialog>
 </th:block>
 </body>

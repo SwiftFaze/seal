@@ -2,49 +2,85 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!-- The stages of a track as one strip, each as wide as what it is worth. -->
-<div class="strip" th:fragment="strip(view)" th:classappend="${view.track.locked} ? 'closed'" role="img"
-     th:attr="aria-label=${view.percent + '%, ' + view.now}">
-  <span th:each="cell : ${view.cells}" class="cell" th:classappend="${cell.current} ? 'current'" th:title="${cell.label}"
-        th:style="'flex-grow:' + ${cell.weight}"><i th:style="'width:' + ${cell.filled} + '%'"></i></span>
+<div class="bits" th:fragment="bits(view)" role="img" th:attr="aria-label=${view.percent + '%, ' + view.now}">
+  <i th:each="cell : ${view.cells}" th:classappend="${cell.current} ? 'cur'" th:title="${cell.label}" th:style="'flex-grow:' + ${cell.weight}"><b th:style="'width:' + ${cell.filled} + '%'"></b></i>
 </div>
 
-<button type="button" class="play" th:fragment="play(id, name)" th:attr="data-play=${id},aria-label=${'Play ' + name}">Play</button>
+<button type="button" class="play" th:fragment="play(id, name)" th:attr="data-play=${id},data-name=${name},aria-label=${'Play ' + name}"><svg class="off" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg><svg class="going" viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg></button>
 
-<!-- One track of a project or list. -->
-<div class="track-line" th:fragment="line(view)">
-  <div class="track-name">
-    <a th:href="@{/tracks/{id}(id=${view.track.id})}" th:text="${view.track.name}">AB12</a>
-    <span class="stamp" th:if="${view.track.locked}">Closed</span>
-    <span class="tag" th:if="${view.track.focused and !view.track.locked}">In focus</span>
-    <span class="meta" th:if="${view.track.alias}" th:text="${view.track.alias}">Side A</span>
+<th:block th:fragment="playTrack(view)"><th:block th:if="${view.latest}"><th:block th:replace="~{parts :: play(${view.latest.id}, ${view.track.name})}"></th:block></th:block><span class="noplay" th:unless="${view.latest}"></span></th:block>
+
+<th:block th:fragment="tag(view)"><span class="tag full" th:if="${view.track.locked}">Closed</span><span class="tag" th:if="${view.inFocus}">In focus</span></th:block>
+
+<!-- One export as contour lines; without one, a dotted line. -->
+<canvas class="wave" th:fragment="wave(wave)" data-draw="wave" role="img" th:attr="aria-label=${wave != null ? 'Waveform' : 'No export'},data-wave=${wave?.outline},data-written=${wave?.written},data-version=${wave?.versionId},data-seconds=${wave?.seconds}"></canvas>
+
+<!-- A cover, or the place where one will be. -->
+<th:block th:fragment="cover(project, size)"><img th:if="${project.coverItemId}" class="cover" th:classappend="${size}" th:src="@{/board/{id}/file(id=${project.coverItemId})}" th:alt="${'Cover of ' + project.name}"><div th:unless="${project.coverItemId}" class="cover none" th:classappend="${size}"><span class="dim" th:if="${size == ''}">No cover yet</span></div></th:block>
+
+<!-- Every track of a project in its own row. The canvas under the rows draws them on the project's stages. -->
+<div class="lanes" th:fragment="lanes(p, pick)" th:attr="data-stages=${p.stages},data-planned=${p.standing.pace.planned},data-live=${p.project.active},data-pick=${pick},data-order=${p.project.releasedAt == null ? '/projects/' + p.project.id + '/order' : null}">
+  <canvas data-draw="lanes" role="img" th:attr="aria-label=${'Each track of ' + p.project.name + ' at its percentage' + (p.project.active ? ', with a red line at ' + p.standing.pace.planned + '% for today' : '')}"></canvas>
+  <div class="lane" th:each="view, i : ${p.tracks}" th:with="t=${view.track}" th:attr="data-lane=${t.id},data-percent=${view.percent},data-closed=${t.locked},data-focus=${view.inFocus},data-wave=${view.wave?.outline},data-written=${view.wave?.written},data-version=${view.wave?.versionId},data-seconds=${view.wave?.seconds}">
+    <div class="who">
+      <a th:href="@{/tracks/{id}(id=${t.id})}" th:text="${t.name}">AB12</a><th:block th:replace="~{parts :: tag(${view})}"></th:block>
+      <p class="dim" th:text="${t.locked ? (t.reopened ? 'Saved again' : '') : view.now}">Polish</p>
+    </div>
+    <span></span>
+    <div class="out">
+      <span class="m v"><span class="ink" th:text="${view.percent + '%'}">54%</span><br><th:block th:text="${view.latest != null or !p.project.active ? @fmt.ago(t.lastSavedAt) : 'no export'}"></th:block></span>
+      <span class="v"><th:block th:replace="~{parts :: playTrack(${view})}"></th:block></span>
+      <th:block th:if="${p.project.releasedAt == null}">
+        <button type="button" class="play e" data-move="-1" th:disabled="${i.first}" th:attr="aria-label=${'Move ' + t.name + ' up'}"><svg viewBox="0 0 14 14"><path d="M7 3l5 8H2z"/></svg></button>
+        <button type="button" class="play e" data-move="1" th:disabled="${i.last}" th:attr="aria-label=${'Move ' + t.name + ' down'}"><svg viewBox="0 0 14 14"><path d="M7 11L2 3h10z"/></svg></button>
+        <form class="e" method="post" th:action="@{/projects/{p}/tracks/{t}/remove(p=${p.project.id},t=${t.id})}"><button class="play" th:attr="aria-label=${'Take ' + t.name + ' off ' + p.project.name}"><svg class="x" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12"/></svg></button></form>
+      </th:block>
+    </div>
   </div>
-  <div class="track-strip"><div th:replace="~{parts :: strip(${view})}"></div></div>
-  <span class="percent" th:text="${view.percent + '%'}">54%</span>
-  <span class="meta track-now" th:text="${view.now}">Polish</span>
-  <span class="track-play"><th:block th:if="${view.latest}"><th:block th:replace="~{parts :: play(${view.latest.id}, ${view.track.name})}"></th:block></th:block></span>
+  <p class="empty dim" th:if="${#lists.isEmpty(p.tracks)}" th:text="${'No tracks on ' + p.project.name + ' yet.'}"></p>
 </div>
 
-<!-- One written line. "ticks" is whether it can be done. -->
-<li class="note" th:fragment="note(note, versionNames, ticks)" th:classappend="${note.done} ? 'done'">
-  <form th:if="${ticks}" method="post" th:action="@{/tracks/{t}/notes/{n}/done(t=${note.trackId},n=${note.id})}">
-    <input type="hidden" name="done" th:value="${!note.done}">
-    <button class="tick" th:attr="aria-pressed=${note.done},aria-label=${(note.done ? 'Not done: ' : 'Done: ') + note.body}"></button>
-  </form>
-  <button type="button" class="moment" th:if="${note.atSeconds != null and note.versionId != null}"
-          th:attr="data-play=${note.versionId},data-at=${note.atSeconds}" th:text="${@fmt.length(note.atSeconds)}">1:42</button>
-  <div class="note-body">
-    <p th:text="${note.body}">Snare too loud</p>
-    <span class="meta"><th:block th:if="${note.versionId != null and versionNames[note.versionId] != null}" th:text="${versionNames[note.versionId] + ' · '}"></th:block><th:block th:text="${@fmt.day(note.createdAt)}"></th:block></span>
+<!-- What stands between a running project and its release. -->
+<section th:fragment="release(p)" th:with="ep=${p.project.kind.name() == 'EP'}">
+  <h2>Release</h2>
+  <th:block th:if="${ep}">
+    <form class="plain" method="post" th:action="@{/projects/{id}/order-done(id=${p.project.id})}"><input type="hidden" name="done" th:value="${!p.project.orderDone}"><button class="chk" th:attr="aria-pressed=${p.project.orderDone}"><i></i>Track order settled</button></form>
+    <form class="plain" method="post" th:action="@{/projects/{id}/artwork-done(id=${p.project.id})}"><input type="hidden" name="done" th:value="${!p.project.artworkDone}"><button class="chk" th:attr="aria-pressed=${p.project.artworkDone}"><i></i>Artwork finished</button></form>
+  </th:block>
+  <th:block th:unless="${ep}">
+    <div class="chk still"><i th:classappend="${p.musicDone} ? 'f'"></i>Track finished</div>
+    <div class="chk still"><i th:classappend="${p.artworkDone} ? 'f'"></i>Artwork finished</div>
+  </th:block>
+  <p class="dim under-list" th:if="${ep}" th:text="${p.closed + ' of ' + @fmt.count(p.tracks.size(), 'track') + ' closed. ' + (p.ready ? 'Everything is done.' : 'You can release it once all three are done.')}"></p>
+  <p class="dim under-list" th:unless="${ep}" th:text="${p.ready ? 'Everything is done. Releasing it closes the track.' : 'You can release it once both are done. Releasing it closes the track.'}"></p>
+  <div class="row" th:if="${p.ready}"><button type="button" class="solid" data-open="release-project" th:text="${'Release ' + p.project.name}">Release</button></div>
+</section>
+
+<!-- What is pinned to a project or a track on the board. -->
+<section class="pinned" th:fragment="pinned(items)">
+  <h2>From the board</h2>
+  <div class="tiles small">
+    <figure th:each="item : ${items}">
+      <img th:if="${item.kind.name() == 'IMAGE'}" th:src="@{/board/{id}/file(id=${item.id})}" th:alt="${item.title}" loading="lazy">
+      <audio th:if="${item.kind.name() == 'AUDIO'}" controls preload="none" th:src="@{/board/{id}/file(id=${item.id})}"></audio>
+      <figcaption><a href="/board" th:text="${item.title}"></a></figcaption>
+    </figure>
   </div>
-  <form class="e" th:if="${note.kind.name() == 'NOTE'}" method="post" th:action="@{/tracks/{t}/notes/{n}/kind(t=${note.trackId},n=${note.id})}">
-    <input type="hidden" name="kind" value="TODO"><button class="quiet">Make a to-do</button>
-  </form>
-  <form class="e" th:if="${note.kind.name() == 'TODO' and !note.done}" method="post" th:action="@{/tracks/{t}/notes/{n}/kind(t=${note.trackId},n=${note.id})}">
-    <input type="hidden" name="kind" value="AFTER_RELEASE"><button class="quiet">After release</button>
-  </form>
-  <form class="e" method="post" th:action="@{/tracks/{t}/notes/{n}/delete(t=${note.trackId},n=${note.id})}">
-    <button class="quiet" th:attr="aria-label=${'Delete: ' + note.body}">Delete</button>
-  </form>
+</section>
+
+<!-- One written line. "ticks" is whether it can be ticked, "here" whether this is its track's own page. -->
+<li class="todo" th:fragment="note(note, ticks, here)" th:classappend="${note.done} ? 'done'" th:attr="data-note=${note.id},data-at=${note.atSeconds},data-pin=${here and note.kind.name() == 'TODO' and note.atSeconds != null ? 'true' : null}">
+  <form class="plain" th:if="${ticks}" method="post" th:action="@{/tracks/{t}/notes/{n}/done(t=${note.trackId},n=${note.id})}"><input type="hidden" name="done" th:value="${!note.done}"><button class="tick" th:attr="aria-pressed=${note.done},aria-label=${'Done: ' + note.body}"></button></form>
+  <th:block th:if="${note.atSeconds != null}">
+    <button type="button" class="at" th:if="${here}" th:attr="data-moment=${note.id}" aria-pressed="false" th:text="${@fmt.length(note.atSeconds)}">1:42</button>
+    <a class="at" th:unless="${here}" th:href="@{/tracks/{t}(t=${note.trackId})}" th:attr="data-goto=${note.id}" th:text="${@fmt.length(note.atSeconds)}">1:42</a>
+  </th:block>
+  <span class="say-what" th:text="${note.body}">Snare too loud</span>
+  <span class="tools e" th:if="${here}">
+    <form class="plain" th:if="${note.kind.name() == 'NOTE'}" method="post" th:action="@{/tracks/{t}/notes/{n}/kind(t=${note.trackId},n=${note.id})}"><input type="hidden" name="kind" value="TODO"><button class="link">Make a to-do</button></form>
+    <form class="plain" th:if="${note.kind.name() == 'TODO' and !note.done}" method="post" th:action="@{/tracks/{t}/notes/{n}/kind(t=${note.trackId},n=${note.id})}"><input type="hidden" name="kind" value="AFTER_RELEASE"><button class="link">After release</button></form>
+    <form class="plain" method="post" th:action="@{/tracks/{t}/notes/{n}/delete(t=${note.trackId},n=${note.id})}"><button class="link" th:attr="aria-label=${'Delete: ' + note.body}">Delete</button></form>
+  </span>
 </li>
 
 <!-- What a board item can be pinned to; "pin" is the current choice. -->
@@ -53,18 +89,80 @@
   <option th:each="o : ${openProjects}" th:value="${'project-' + o.id}" th:text="${o.name}" th:selected="${pin == 'project-' + o.id}"></option>
   <option th:each="t : ${tracks}" th:value="${'track-' + t.id}" th:text="${t.name}" th:selected="${pin == 'track-' + t.id}"></option>
 </th:block>
-<!-- One EP and one single at a time, so the kind there is room for comes first. -->
-<dialog th:fragment="newProject(epRunning)" id="new-project" aria-labelledby="new-project-title">
-  <form method="post" action="/projects" class="form stacked">
+
+<!-- Dialogs, all alike. The main button comes first in the form, so Enter uses it. -->
+<dialog th:fragment="newProject(vault)" id="new-project" aria-labelledby="new-project-title">
+  <form method="post" action="/projects">
     <h2 id="new-project-title">New project</h2>
-    <label>Name<input class="field" name="name" required maxlength="80" autofocus></label>
-    <label>Kind<select class="field" name="kind"><option value="EP">EP</option><option value="SINGLE" th:selected="${epRunning}">Single</option></select></label>
-    <p class="hint">You can work on one EP and one single at a time.</p>
-    <label>Alias (optional)<input class="field" name="alias" maxlength="40"></label>
-    <label>Release date (optional)<input class="field" type="date" name="deadline"></label>
-    <p class="hint">Without a date, a single gets two months and an EP three.</p>
+    <label>Name<input name="name" required maxlength="80" autofocus></label>
+    <label>Kind<select name="kind"><option value="SINGLE">Single</option><option value="EP">EP</option></select></label>
+    <label>First track<select name="trackId"><option value="">None yet</option><option th:each="t : ${vault}" th:value="${t.id}" th:text="${t.name}"></option></select></label>
+    <label>Alias (optional)<input name="alias" maxlength="40"></label>
+    <label>Release date (optional)<input type="date" name="deadline"></label>
+    <p class="dim">Without a date, a single gets two months and an EP three.</p>
     <p class="problem" role="alert" hidden></p>
-    <div class="row actions"><button type="button" data-close>Cancel</button><button class="filled">Start project</button></div>
+    <div class="row dfoot"><button class="solid">Start project</button><button type="button" data-close>Cancel</button></div>
+  </form>
+</dialog>
+
+<th:block th:fragment="projectDialogs(p, vault, covers)">
+  <dialog id="edit-project" aria-labelledby="edit-project-title">
+    <form method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/projects/{id}/describe(id=${p.project.id})}">
+      <h2 id="edit-project-title" th:text="${'Edit ' + p.project.name}">Edit EP</h2>
+      <label>Name<input name="name" required maxlength="80" th:value="${p.project.name}" autofocus></label>
+      <label>Alias (optional)<input name="alias" maxlength="40" th:value="${p.project.alias}"></label>
+      <label th:if="${!p.project.parked}">Release date<input type="date" name="deadline" required th:value="${p.project.deadline}"></label>
+      <label>Cover (optional)<input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+      <p class="problem" role="alert" hidden></p>
+      <div class="row dfoot"><button class="solid">Save</button><button type="button" data-close>Cancel</button></div>
+    </form>
+    <th:block th:replace="~{parts :: covers(${p}, ${covers})}"></th:block>
+    <form class="row dx" th:if="${!p.project.parked}" method="post" th:action="@{/projects/{id}/park(id=${p.project.id})}"><input type="hidden" name="parked" value="true"><button class="link">Park it</button><span class="dim">Clears its place. Tracks stay on it.</span></form>
+    <form class="row dx" method="post" th:action="@{/projects/{id}/delete(id=${p.project.id})}" data-confirm="Delete this project? Its tracks, notes and versions stay, back in the vault."><button class="link">Delete it</button><span class="dim">Its tracks go back to the vault.</span></form>
+  </dialog>
+
+  <dialog id="new-cover" aria-labelledby="new-cover-title">
+    <form method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/projects/{id}/cover-file(id=${p.project.id})}">
+      <h2 id="new-cover-title">Cover</h2>
+      <label>Image<input type="file" name="file" required accept="image/png,image/jpeg,image/gif,image/webp" autofocus></label>
+      <p class="dim">You can also mark an image on the board as the cover.</p>
+      <p class="problem" role="alert" hidden></p>
+      <div class="row dfoot"><button class="solid">Use it</button><button type="button" data-close>Cancel</button></div>
+    </form>
+    <th:block th:replace="~{parts :: covers(${p}, ${covers})}"></th:block>
+  </dialog>
+
+  <dialog id="add-track" aria-labelledby="add-track-title">
+    <form method="post" th:action="@{/projects/{id}/tracks(id=${p.project.id})}">
+      <h2 id="add-track-title" th:text="${'Add a track to ' + p.project.name}">Add a track</h2>
+      <label>From the vault<select name="trackId" autofocus><option value="">A new one</option><option th:each="t : ${vault}" th:value="${t.id}" th:text="${t.name}"></option></select></label>
+      <label>Name, if it's new<input name="name" maxlength="80"></label>
+      <p class="problem" role="alert" hidden></p>
+      <div class="row dfoot"><button class="solid">Add track</button><button type="button" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="release-project" aria-labelledby="release-project-title" th:if="${p.ready}">
+    <form method="post" th:action="@{/projects/{id}/release(id=${p.project.id})}">
+      <h2 id="release-project-title" th:text="${'Release ' + p.project.name + '?'}">Release it?</h2>
+      <p>After this you can't change it or its tracks. That's the point.</p>
+      <p class="problem" role="alert" hidden></p>
+      <div class="row dfoot"><button class="solid">Release it</button><button type="button" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+</th:block>
+
+<!-- Images from the board that could be the cover. -->
+<div class="dx covers" th:fragment="covers(p, covers)" th:if="${!#lists.isEmpty(covers)}">
+  <form class="plain" th:each="item : ${covers}" method="post" th:action="@{/projects/{id}/cover(id=${p.project.id})}"><input type="hidden" name="itemId" th:value="${item.id}"><button class="pic" th:attr="aria-label=${'Use as cover: ' + item.title}"><img th:src="@{/board/{id}/file(id=${item.id})}" alt=""></button></form>
+</div>
+
+<dialog th:fragment="reopen(track)" th:id="${'reopen-' + track.id}" th:attr="aria-labelledby=${'reopen-title-' + track.id}">
+  <form method="post" th:action="@{/tracks/{id}/unlock(id=${track.id})}">
+    <h2 th:id="${'reopen-title-' + track.id}" th:text="${'Reopen ' + track.name}">Reopen it</h2>
+    <label>What is wrong with it?<input name="reason" required maxlength="300" autofocus></label>
+    <p class="problem" role="alert" hidden></p>
+    <div class="row dfoot"><button class="solid">Reopen track</button><button type="button" data-close>Cancel</button></div>
   </form>
 </dialog>
 </body>

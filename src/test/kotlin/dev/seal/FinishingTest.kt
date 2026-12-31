@@ -66,11 +66,11 @@ class FinishingTest : SealTest() {
         assertEquals("Settle the track order first.", submit("/projects/$ep/release"))
         submit("/projects/$ep/order-done", "done" to true)
         assertEquals("Finish the artwork first.", submit("/projects/$ep/release"))
-        assertContains(page("/projects/$ep"), "You can release it once")
+        assertContains(page("/"), "You can release it once")
         submit("/projects/$ep/artwork-done", "done" to true)
-        assertContains(page("/projects/$ep"), "Release Record")
+        assertContains(page("/"), "Release Record")
         assertNull(submit("/projects/$ep/release"))
-        assertContains(page("/projects/$ep"), "100%")
+        assertContains(page("/projects/$ep"), "touch it any more")
         assertContains(assertNotNull(submit("/tracks/$one/unlock", "reason" to "one more tweak")), "is released")
     }
 
@@ -131,7 +131,7 @@ class FinishingTest : SealTest() {
         val edit = { date: String -> submit("/projects/$ep/describe", "name" to "Side A", "alias" to "", "deadline" to date) }
         assertContains(assertNotNull(edit("2020-01-01")), "still to come")
         assertNull(edit("2027-06-01"))
-        assertContains(page("/projects/$ep"), "Side A")
+        assertContains(page("/"), "Side A")
     }
 
     @Test
@@ -166,7 +166,7 @@ class FinishingTest : SealTest() {
         submit("/projects/$ep/tracks/${ids[0]}/remove")
         assertEquals(2, tracks.ofProject(ep).size)
         submit("/projects/$ep/describe", "name" to "Renamed", "alias" to "", "deadline" to "2027-05-01")
-        assertContains(page("/projects/$ep"), "Renamed")
+        assertContains(page("/"), "Renamed")
         submit("/projects/$ep/delete")
         assertEquals(3, tracks.all().count { it.projectId == null })
     }
@@ -175,6 +175,7 @@ class FinishingTest : SealTest() {
     fun `a commitment is answered on Sunday, unless it is done early`() {
         assertNull(submit("/commitments", "body" to "Finish the mix"))
         assertContains(assertNotNull(submit("/commitments", "body" to "And another")), "One commitment")
+        newProject("Record", "EP", newTrack("One"))
         val id = jdbc.sql("SELECT id FROM commitments").query(Long::class.java).single()
         assertEquals("There's still time until Sunday.", submit("/commitments/$id/answer", "outcome" to "NO"))
         assertContains(page("/"), "By Sunday")
@@ -182,7 +183,56 @@ class FinishingTest : SealTest() {
         assertContains(page("/"), "Did you do it?")
         assertNull(submit("/commitments/$id/answer", "outcome" to "PARTLY"))
         assertContains(page("/"), "What will you finish by Sunday?")
+        assertContains(page("/"), "Promise the same again")
+        assertNull(submit("/commitments/$id/undo"))
+        assertContains(page("/"), "Did you do it?")
+        assertNull(submit("/commitments/$id/answer", "outcome" to "PARTLY"))
         assertContains(assertNotNull(submit("/commitments/$id/answer", "outcome" to "DONE")), "already answered")
+    }
+
+    @Test
+    fun `a closed track that was saved again can be left closed until the next save`() {
+        val set = liveSet("One", clock.time.minusDays(1))
+        scan.scan()
+        val id = trackId("One")
+        finish(id)
+        newProject("Record", "EP", id)
+        assertNull(submit("/tracks/$id/lock"))
+        touch(set, clock.time.plusHours(1))
+        scan.scan()
+        assertContains(page("/"), "You saved One again")
+        clock.time = clock.time.plusHours(2)
+        assertNotNull(submit("/tracks/$id/leave-closed", "idea" to " "))
+        assertNull(submit("/tracks/$id/leave-closed", "idea" to "Shorter outro"))
+        assertEquals("Shorter outro", notes.ofTrack(id).single().body)
+        assertFalse(page("/").contains("You saved One again"))
+        touch(set, clock.time.plusHours(1))
+        scan.scan()
+        assertContains(page("/"), "You saved One again")
+        assertNull(submit("/tracks/$id/leave-closed"))
+    }
+
+    @Test
+    fun `a project can start with a track, or make a new one`() {
+        val track = newTrack("Song")
+        assertNull(submit("/projects", "name" to "Song", "kind" to "SINGLE", "trackId" to track))
+        assertEquals(projectStore.all().single().id, tracks.find(track)?.projectId)
+        val ep = newProject("Record")
+        assertNull(submit("/projects/$ep/tracks", "name" to "Brand new"))
+        assertContains(assertNotNull(submit("/projects/$ep/tracks", "name" to " ")), "Pick a track")
+        assertEquals(listOf("Brand new"), tracks.ofProject(ep).map { it.name })
+        val now = page("/")
+        listOf("Record", "Brand new", "Open single").forEach { assertContains(now, it) }
+    }
+
+    @Test
+    fun `a parked project whose date has passed gets a new one`() {
+        val ep = newProject("Record")
+        assertNull(submit("/projects/$ep/park", "parked" to true))
+        assertContains(page("/projects/$ep"), "Take it up again")
+        clock.time = clock.time.plusYears(1)
+        assertNull(submit("/projects/$ep/park", "parked" to false))
+        assertEquals(LocalDate.parse("2028-04-06"), projectStore.find(ep)?.deadline)
     }
 
     @Test
@@ -211,7 +261,7 @@ class FinishingTest : SealTest() {
         val pace = projectService.standing(assertNotNull(projectStore.find(ep))).pace
         // 9% on the first day, 26% twenty days later: 74% to go at 0.85% a day.
         assertEquals(LocalDate.parse("2027-01-26").plusDays(88), pace.landsOn)
-        assertContains(page("/projects/$ep"), "days late")
+        assertContains(page("/"), "days late")
     }
 
     @Test
