@@ -1,257 +1,123 @@
-// The player page: a spectrogram, the spectrum on its side, the waveform and the stereo image of one export. Everything
-// is worked out here from the file itself, a piece at a time, so the length of a recording doesn't matter.
+// The player page: a spectrogram, the spectrum on its side, the waveform and the stereo image of one export. sound.js works
+// them out from the file itself; the picture is made in tiles by two workers.
 (function () {
   'use strict';
 
   const $ = id => document.getElementById(id);
   const drawing = window.Contour;
-  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const { PIECE, ROWS, clamp, open, unpacked, copy, mono, moment, hertzAt, shareOf, levelOf } = window.SealSound;
+  const url = id => '/versions/' + id + '/audio';
 
-  // ---- Reading the recording
-
-  const PIECE = 1 << 17;         // frames in a piece, about three seconds
-  const KEEP = 64;               // pieces kept in memory, about 64 MB
-  const HEAD = 1 << 20;          // where a WAV's sound has to start
-
-  async function bytes(url, from, to) {
-    const answer = await fetch(url, { cache: 'no-store', headers: { Range: `bytes=${from}-${to}` } });
-    if (!answer.ok) throw new Error('No audio');
-    const whole = (answer.headers.get('Content-Range') || '').split('/')[1];
-    return { data: await answer.arrayBuffer(), whole: Number(whole) || Number(answer.headers.get('Content-Length')) };
+  /** An MP3 can't be read from the middle, so the browser unpacks all of it. */
+  async function unpack(id) {
+    const all = await (await fetch(url(id))).arrayBuffer();
+    const sound = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(all);
+    const left = sound.getChannelData(0);
+    return unpacked(sound.sampleRate, left, sound.numberOfChannels > 1 ? sound.getChannelData(1) : left);
   }
 
-  /** Where the samples of a WAV are and how they are written, or null when it isn't one. */
-  function wavFormat(data, whole) {
-    const view = new DataView(data);
-    const tag = at => String.fromCharCode(view.getUint8(at), view.getUint8(at + 1), view.getUint8(at + 2), view.getUint8(at + 3));
-    if (data.byteLength < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') return null;
-    let format = null;
-    for (let at = 12; at + 8 <= data.byteLength;) {
-      const size = view.getUint32(at + 4, true), body = at + 8;
-      if (tag(at) === 'fmt ') {
-        let code = view.getUint16(body, true);
-        if (code === 0xFFFE) code = view.getUint16(body + 24, true);
-        format = { code, channels: view.getUint16(body + 2, true), rate: view.getUint32(body + 4, true), bits: view.getUint16(body + 14, true) };
-      }
-      if (tag(at) === 'data') {
-        const frame = format.channels * format.bits / 8;
-        return { ...format, at: body, frame, frames: Math.floor(Math.min(size, whole - body) / frame) };
-      }
-      at = body + size + size % 2;
-    }
-    return null;
-  }
+  // ---- The picture, in tiles of 256 columns. A zoom has its own tiles; until they are there, those of the last zoom and
+  // of the whole track show through.
 
-  function samples(data, { code, channels, bits }) {
-    const count = Math.floor(data.byteLength / (channels * bits / 8));
-    const left = new Float32Array(count), right = channels > 1 ? new Float32Array(count) : left;
-    const sides = channels > 1 ? [left, right] : [left];
-    sides.forEach((side, c) => {
-      if (code === 3 && bits === 32) {
-        const all = new Float32Array(data);
-        for (let i = 0; i < count; i++) side[i] = all[i * channels + c] || 0;
-      } else if (bits === 16) {
-        const all = new Int16Array(data);
-        for (let i = 0; i < count; i++) side[i] = all[i * channels + c] / 32768;
-      } else if (bits === 32) {
-        const all = new Int32Array(data);
-        for (let i = 0; i < count; i++) side[i] = all[i * channels + c] / 2147483648;
-      } else if (bits === 24) {
-        const all = new Uint8Array(data);
-        for (let i = 0; i < count; i++) {
-          const at = (i * channels + c) * 3;
-          side[i] = (all[at] << 8 | all[at + 1] << 16 | all[at + 2] << 24) / 2147483648;
-        }
-      } else throw new Error('Unknown WAV');
-    });
-    return { left, right };
-  }
-
-  /** A recording by its pieces: get() gives one that is here, want() brings it. */
-  async function openSound(id) {
-    const url = '/versions/' + id + '/audio';
-    const head = await bytes(url, 0, HEAD - 1);
-    const wav = wavFormat(head.data, head.whole);
-    if (!wav) {
-      // An MP3 can't be read from the middle, so the browser unpacks all of it.
-      const all = await (await fetch(url)).arrayBuffer();
-      const sound = await new OfflineAudioContext(2, 1, 44100).decodeAudioData(all);
-      const left = sound.getChannelData(0), right = sound.numberOfChannels > 1 ? sound.getChannelData(1) : left;
-      const get = i => ({ left: left.subarray(i * PIECE, (i + 1) * PIECE), right: right.subarray(i * PIECE, (i + 1) * PIECE) });
-      return { id, rate: sound.sampleRate, frames: sound.length, get, want: async i => get(i) };
-    }
-    const here = new Map(), coming = new Map();
-    const get = i => {
-      const piece = here.get(i);
-      if (piece) { here.delete(i); here.set(i, piece); }
-      return piece;
-    };
-    const want = i => {
-      const piece = get(i);
-      if (piece) return Promise.resolve(piece);
-      if (coming.has(i)) return coming.get(i);
-      const from = wav.at + i * PIECE * wav.frame, to = Math.min(from + PIECE * wav.frame, wav.at + wav.frames * wav.frame) - 1;
-      const asked = bytes(url, from, to).then(({ data }) => {
-        here.set(i, samples(data, wav));
-        while (here.size > KEEP) here.delete(here.keys().next().value);
-        return here.get(i);
-      }).finally(() => coming.delete(i));
-      coming.set(i, asked);
-      return asked;
-    };
-    return { id, rate: wav.rate, frames: wav.frames, get, want };
-  }
-
-  /** Copies frames out of the pieces that are here; false when one is missing. Before the start and after the end is silence. */
-  function copy(from, count, left, right) {
-    for (let i = 0; i < count;) {
-      const frame = from + i;
-      if (frame < 0 || frame >= sound.frames) { left[i] = right[i] = 0; i++; continue; }
-      const piece = sound.get(Math.floor(frame / PIECE));
-      if (!piece) return false;
-      const at = frame % PIECE, some = Math.min(count - i, piece.left.length - at);
-      if (some <= 0) return false;
-      left.set(piece.left.subarray(at, at + some), i);
-      right.set(piece.right.subarray(at, at + some), i);
-      i += some;
-    }
-    return true;
-  }
-
-  // ---- Frequencies: a long window for the lows, where notes lie close, and a short one for the highs, where time matters
-
-  const LOWEST = 20, HIGHEST = 20000, ROWS = 300;
-  const hertzAt = share => LOWEST * (HIGHEST / LOWEST) ** share;
-  const shareOf = hertz => Math.log(hertz / LOWEST) / Math.log(HIGHEST / LOWEST);
-  const WINDOWS = [[8192, 260], [2048, 2200], [1024, Infinity]];   // frames, and up to which frequency
-
-  const plans = {};
-  function plan(n) {
-    if (plans[n]) return plans[n];
-    const shape = new Float32Array(n), cos = new Float32Array(n / 2), sin = new Float32Array(n / 2), turned = new Uint32Array(n);
-    const bits = Math.log2(n);
-    for (let i = 0; i < n; i++) {
-      shape[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / n);
-      for (let b = 0; b < bits; b++) if (i >> b & 1) turned[i] |= 1 << bits - 1 - b;
-    }
-    for (let i = 0; i < n / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / n); sin[i] = -Math.sin(2 * Math.PI * i / n); }
-    return plans[n] = { shape, cos, sin, turned, re: new Float32Array(n), im: new Float32Array(n), left: new Float32Array(n), right: new Float32Array(n) };
-  }
-
-  /** Adds the power of each frequency round a frame to `power`; false when the sound isn't here yet. */
-  function transform(n, middle, power) {
-    const { shape, cos, sin, turned, re, im, left, right } = plan(n);
-    if (!copy(Math.round(middle) - n / 2, n, left, right)) return false;
-    for (let i = 0; i < n; i++) { re[turned[i]] = (left[i] + right[i]) / 2 * shape[i]; im[i] = 0; }
-    for (let size = 2; size <= n; size *= 2) {
-      const half = size / 2, step = n / size;
-      for (let i = 0; i < n; i += size) {
-        for (let k = 0; k < half; k++) {
-          const a = i + k, b = a + half, c = cos[k * step], s = sin[k * step];
-          const x = re[b] * c - im[b] * s, y = re[b] * s + im[b] * c;
-          re[b] = re[a] - x; im[b] = im[a] - y; re[a] += x; im[a] += y;
-        }
-      }
-    }
-    for (let k = 0; k < n / 2; k++) power[k] += (re[k] * re[k] + im[k] * im[k]) * 16 / n / n;
-    return true;
-  }
-
-  const powers = WINDOWS.map(([n]) => new Float32Array(n / 2 + 1));
-  /** The loudness in dB of every row at a frame. Over a wide column the short windows look more than once. */
-  function column(middle, width, out, at) {
-    for (let w = 0; w < WINDOWS.length; w++) {
-      const n = WINDOWS[w][0], looks = clamp(Math.floor(width / n), 1, 4);
-      powers[w].fill(0);
-      for (let i = 0; i < looks; i++) if (!transform(n, middle + ((i + 0.5) / looks - 0.5) * width, powers[w])) return false;
-      if (looks > 1) for (let k = 0; k < n / 2; k++) powers[w][k] /= looks;
-    }
-    for (let row = 0; row < ROWS; row++) {
-      const low = hertzAt(row / ROWS), high = hertzAt((row + 1) / ROWS), w = WINDOWS.findIndex(([, top]) => low < top);
-      const n = WINDOWS[w][0], power = powers[w], a = low * n / sound.rate, b = high * n / sound.rate;
-      let most = 0;
-      if (b - a < 1) {
-        const k = Math.floor(a);
-        if (k < n / 2) most = power[k] * (1 - a + k) + power[k + 1] * (a - k);
-      } else for (let k = Math.floor(a); k <= b && k < n / 2; k++) most = Math.max(most, power[k]);
-      out[at + row] = 10 * Math.log10(most + 1e-12);
-    }
-    return true;
-  }
-
-  // ---- Going through what is in view, a column per pixel
-
-  let sound = null, whole = null, close = null, average = null, job = 0;
+  const TILE = 256, KEEP = 60;
+  let sound = null, voice = null, average = null;
+  let tiles = new Map(), coming = new Set(), workers = [];
+  let whole = 0, step = 0, before = 0;       // frames in a column: of the whole track, of this zoom, of the one before
   const view = { from: 0, to: 1 };
   const length = () => sound.frames / sound.rate;
+  const zoomed = () => view.to - view.from < length() - 0.01;
 
-  async function analyse() {
-    const mine = ++job, { from, to } = view, all = to - from >= length() - 0.01;
-    const columns = Math.min(1000, Math.round($('lab-sound').clientWidth));
-    if (!columns || all && whole && whole.columns >= columns) return busy(0);
-    const first = Math.floor(from * sound.rate), last = Math.min(sound.frames, Math.ceil(to * sound.rate)), wide = (last - first) / columns;
-    const part = { from, to, columns, rows: new Float32Array(columns * ROWS), high: new Float32Array(columns), low: new Float32Array(columns) };
-    part.picture = document.createElement('canvas');
-    part.picture.width = columns;
-    part.picture.height = ROWS;
-    part.reached = 0;                    // how many columns of the waveform are there
-    // It fills in as it goes, over the coarser one. A wider window gets its own picture only when this one is done.
-    if (!all) close = part;
-    else if (!whole) whole = part;
-    let next = 0, painted = 0, since = performance.now();
-    const rest = async () => {
-      if (performance.now() - since < (drawing.state.playing ? 8 : 14)) return true;
-      if (part === whole || part === close) { paint(part, painted, next); painted = next; }
-      busy(next / columns);
-      draw();
-      await new Promise(go => requestAnimationFrame(go));
-      since = performance.now();
-      return mine === job;
-    };
-    const start = Math.floor(Math.max(0, first - 4096) / PIECE), end = Math.floor((Math.min(sound.frames, last + 4096) - 1) / PIECE);
-    for (let p = start; p <= end; p++) {
-      for (let ahead = 1; ahead <= 4; ahead++) if (p + ahead <= end) sound.want(p + ahead).catch(() => {});
-      const { left, right } = await sound.want(p);
-      if (mine !== job) return;
-      for (let i = Math.max(0, first - p * PIECE), stop = Math.min(left.length, last - p * PIECE); i < stop; i++) {
-        const c = Math.min(columns - 1, Math.floor((p * PIECE + i - first) / wide));
-        const top = Math.max(left[i], right[i]), bottom = Math.min(left[i], right[i]);
-        if (top > part.high[c]) part.high[c] = top;
-        if (bottom < part.low[c]) part.low[c] = bottom;
-      }
-      part.reached = p === end ? columns : Math.floor(((p + 1) * PIECE - first) / wide);
-      while (next < columns && (p === end || first + (next + 1) * wide + 4096 < (p + 1) * PIECE)) {
-        const middle = first + (next + 0.5) * wide;
-        if (!column(middle, wide, part.rows, next * ROWS)) {
-          await Promise.all([-1, 0].map(by => p + by >= 0 && sound.want(p + by)));
-          if (mine !== job || !column(middle, wide, part.rows, next * ROWS)) return;
-        }
-        next++;
-        if (!await rest()) return;
-      }
-      if (!await rest()) return;
+  function hire() {
+    const from = sound;
+    // An unpacked MP3 is large and each worker needs its own copy, so that gets one.
+    workers = Array.from({ length: sound.left ? 1 : 2 }, () => new Worker('/sound-worker.js'));
+    workers.forEach(worker => {
+      worker.busy = true;
+      worker.onmessage = ({ data }) => {
+        if (from !== sound) return;
+        worker.busy = false;
+        if (data.failed) return fail();
+        if (data.key) keep(data);
+        give();
+      };
+      worker.onerror = fail;
+      worker.postMessage({ open: url(sound.id), rate: sound.rate, left: sound.left, right: sound.right });
+    });
+  }
+  function dismiss() {
+    workers.forEach(worker => worker.terminate());
+    workers = [];
+    tiles = new Map();
+    coming = new Set();
+    sound = voice = average = null;
+    whole = step = before = 0;
+  }
+
+  const keyOf = (size, i) => size + ':' + i;
+  const tilesOf = size => Math.ceil(sound.frames / size / TILE - 1e-6);
+
+  /** What is missing, most wanted first: what you see, what comes next, then the rest of the whole track. */
+  function missing() {
+    const wanted = [], size = step * TILE, last = tilesOf(step) - 1;
+    const first = Math.floor(view.from * sound.rate / size), end = Math.min(last, Math.floor((view.to * sound.rate - 1) / size));
+    for (let i = first; i <= end; i++) wanted.push([step, i]);
+    if (drawing.state.playing && zoomed()) for (let i = end + 1; i <= Math.min(last, end + 2); i++) wanted.push([step, i]);
+    for (let i = 0; i < tilesOf(whole); i++) wanted.push([whole, i]);
+    return wanted.filter(([size, i]) => !tiles.has(keyOf(size, i)) && !coming.has(keyOf(size, i)));
+  }
+
+  function give() {
+    if (!sound || !step) return;
+    const list = missing();
+    workers.forEach(worker => {
+      if (worker.busy || !list.length) return;
+      const [size, i] = list.shift(), key = keyOf(size, i), first = i * TILE * size;
+      const count = Math.min(TILE, Math.ceil((sound.frames - first) / size - 1e-6));
+      coming.add(key);
+      worker.busy = true;
+      worker.postMessage({ key, first, step: size, count });
+    });
+    const all = tilesOf(whole), here = Array.from({ length: all }, (_, i) => tiles.has(keyOf(whole, i))).filter(Boolean).length;
+    if ($('lab-busy')) $('lab-busy').style.width = (coming.size && here < all ? here / all * 100 : 0) + '%';
+  }
+
+  function keep({ key, shades, sum, high, low }) {
+    const [size, i] = key.split(':').map(Number), tile = { size, first: i * TILE * size, count: high.length, shades, sum, high, low };
+    coming.delete(key);
+    tile.picture = document.createElement('canvas');
+    tile.picture.width = tile.count;
+    tile.picture.height = ROWS;
+    paint(tile);
+    tiles.set(key, tile);
+    for (const [old, { size: of }] of tiles) {
+      if (tiles.size <= KEEP + tilesOf(whole)) break;
+      if (of !== whole && old !== key) tiles.delete(old);
     }
-    paint(part, 0, columns);
-    if (all) { whole = part; average = averageOf(part); }
-    busy(0);
+    if (size === whole && !average) averageOut();
     draw();
   }
 
-  const busy = share => { if ($('lab-busy')) $('lab-busy').style.width = share * 100 + '%'; };
-
-  function averageOf({ rows, columns }) {
-    return Float32Array.from({ length: ROWS }, (_, row) => {
-      let sum = 0;
-      for (let c = 0; c < columns; c++) sum += 10 ** (rows[c * ROWS + row] / 10);
-      return 10 * Math.log10(sum / columns);
-    });
+  /** The loudness of every row over the whole track, once all of it is there. */
+  function averageOut() {
+    const all = Array.from({ length: tilesOf(whole) }, (_, i) => tiles.get(keyOf(whole, i)));
+    if (!all.every(Boolean)) return;
+    const columns = all.reduce((sum, tile) => sum + tile.count, 0);
+    average = Float32Array.from({ length: ROWS }, (_, row) => 10 * Math.log10(all.reduce((sum, tile) => sum + tile.sum[row], 0) / columns + 1e-12));
   }
 
-  // ---- Colours: one scale from the ground to the ink, for the picture and the bars. Music falls off towards the highs, so
-  // what is shown rises with the frequency; the dB that are written out don't.
+  /** Takes up the zoom the view has now, or the width of the window. */
+  function settle() {
+    const width = $('lab-sound').clientWidth;
+    if (!width) return;
+    const now = (view.to - view.from) * sound.rate / width;
+    if (!whole || !zoomed()) whole = now;
+    if (Math.abs(now / step - 1) > 1e-6 || !step) { before = step; step = now; }
+    give();
+    draw();
+  }
 
-  const QUIET = -70, LOUD = -12, RISE = 3.5;         // dB, dB, dB per octave
-  const levelOf = (db, row) => clamp((db + RISE * (row / ROWS * Math.log2(HIGHEST / LOWEST) - 2) - QUIET) / (LOUD - QUIET), 0, 1);
+  // ---- Colours: one scale from the ground to the ink, for the picture and the bars
+
   let colour = {}, scale = [];
   function readColours() {
     colour = drawing.colours();
@@ -263,21 +129,21 @@
     });
   }
 
-  function paint(part, from, to) {
-    if (to <= from) return;
-    const pen = part.picture.getContext('2d'), image = pen.createImageData(to - from, ROWS);
-    for (let c = from; c < to; c++) {
+  function paint({ picture, shades, count }) {
+    const pen = picture.getContext('2d'), image = pen.createImageData(count, ROWS);
+    for (let c = 0; c < count; c++) {
       for (let row = 0; row < ROWS; row++) {
-        const [r, g, b] = scale[Math.round(levelOf(part.rows[c * ROWS + row], row) * 255)], at = ((ROWS - 1 - row) * (to - from) + c - from) * 4;
+        const [r, g, b] = scale[shades[c * ROWS + row]], at = ((ROWS - 1 - row) * count + c) * 4;
         image.data[at] = r; image.data[at + 1] = g; image.data[at + 2] = b; image.data[at + 3] = 255;
       }
     }
-    pen.putImageData(image, from, 0);
+    pen.putImageData(image, 0, 0);
   }
 
   // ---- Drawing
 
-  let hover = null;      // where the pointer is: seconds, hertz or both
+  let hover = null;      // where the pointer is: a share of the width, hertz or both
+  let following = true;  // whether the view stays with what plays; only when zoomed in
   let near = null;       // the to-do under it
   let ask = null;        // where a new to-do will go
   let asked = false;
@@ -325,7 +191,8 @@
 
   function render() {
     const now = window.Seal.where(), all = pins(), lit = all.find(pin => pin.id === (near || listed || drawing.state.note));
-    if (playingHere() && !hover && !ask) follow(now);
+    if (following && playingHere() && !ask && zoomed()) follow(now);
+    if (hover) hover.seconds = hover.share === null ? null : view.from + hover.share * (view.to - view.from);
     const look = playingHere() || !hover || hover.seconds === null ? now : hover.seconds;
     const hertz = hover && hover.hertz || ask && ask.hertz || lit && lit.hertz || null;
     renderSound(now, hertz, all, lit);
@@ -334,20 +201,31 @@
     renderWave(now);
     renderTimes();
     renderStereo(look);
-    $('lab-out').disabled = $('lab-all').disabled = view.to - view.from >= length() - 0.01;
+    $('lab-out').disabled = $('lab-all').disabled = !zoomed();
+    $('lab-follow').setAttribute('aria-pressed', String(following && zoomed()));
   }
 
-  /** While it plays zoomed in, the view turns the page at the end. */
+  /** Keeps what plays in the middle, by whole pixels, so that the picture stays sharp while it moves. */
   function follow(now) {
-    const span = view.to - view.from;
-    if (span >= length() - 0.01 || now >= view.from && now <= view.to) return;
-    look(now, span);
+    const span = view.to - view.from, pixel = span / $('lab-sound').clientWidth / Math.min(2, window.devicePixelRatio || 1);
+    const from = clamp(Math.round((now - span / 2) / pixel) * pixel, 0, length() - span);
+    if (from === view.from) return;
+    view.from = from;
+    view.to = from + span;
+    give();
   }
 
   function renderSound(now, hertz, all, lit) {
     prepare('lab-sound');
-    for (const part of [whole, close]) {
-      if (part && part.to > view.from && part.from < view.to) pen.drawImage(part.picture, X(part.from), 0, X(part.to) - X(part.from), H);
+    const dense = Math.min(2, window.devicePixelRatio || 1), edge = frame => Math.round(X(frame / sound.rate) * dense) / dense;
+    for (const size of new Set([whole, before, step])) {
+      if (!size) continue;
+      for (let i = Math.floor(view.from * sound.rate / size / TILE); i * TILE * size < view.to * sound.rate; i++) {
+        const tile = tiles.get(keyOf(size, i));
+        if (!tile) continue;
+        const from = edge(tile.first), to = edge(tile.first + tile.count * size);
+        pen.drawImage(tile.picture, from, 0, to - from, H);
+      }
     }
     SCALE.forEach(([value]) => line(0, Y(value), W, Y(value), colour.mid, 1, 0.16));
     line(X(now), 0, X(now), H, colour.red, 1.5);
@@ -382,11 +260,13 @@
     pen.fillText(short(hertz), W / 2, y);
   }
 
-  const levels = new Float32Array(ROWS).fill(-120);
+  let heard = { plain: new Float32Array(ROWS), levels: new Float32Array(ROWS).fill(-120) };
   function renderLevels(seconds, hertz) {
     prepare('lab-levels');
-    const frame = seconds * sound.rate;
-    if (!column(frame, 1, levels, 0)) bring(frame);
+    const frame = Math.round(seconds * sound.rate), found = moment(sound, voice, frame);
+    if (found) heard = found;
+    bring(frame, !found);
+    const { levels, plain } = heard;
     const bars = Math.max(20, Math.floor(H / 7)), picked = hertz ? Math.floor(shareOf(hertz) * bars) : -1;
     for (let bar = 0; bar < bars; bar++) {
       let most = 0;
@@ -398,19 +278,19 @@
       pen.strokeStyle = colour.ink;
       pen.lineWidth = 1.2;
       pen.beginPath();
-      for (let row = 0; row < ROWS; row += 2) pen.lineTo(levelOf(average[row], row) * (W - 6), H - row / ROWS * H);
+      for (let row = 0; row < ROWS; row += 3) pen.lineTo(levelOf(average[row], row) * (W - 6), H - row / ROWS * H);
       pen.stroke();
     }
     if (hertz) line(0, Y(hertz), W, Y(hertz), colour.ink, 1, 0.9);
-    const level = hertz ? levels[clamp(Math.floor(shareOf(hertz) * ROWS), 0, ROWS - 1)] : null;
+    const level = hertz ? 10 * Math.log10(plain[clamp(Math.floor(shareOf(hertz) * ROWS), 0, ROWS - 1)] + 1e-12) : null;
     $('lab-level').textContent = level === null ? '' : level < -100 ? 'silent' : Math.round(level) + ' dB';
   }
 
-  /** What is needed for a moment that isn't here, and the piece after it, since it may be playing. */
-  function bring(frame) {
+  /** The pieces round a moment, since it may be playing. They are drawn when it had to wait for them. */
+  function bring(frame, waiting) {
     const piece = Math.floor(clamp(frame, 0, sound.frames - 1) / PIECE), last = Math.floor((sound.frames - 1) / PIECE), from = sound;
-    const wanted = [piece - 1, piece, piece + 1].filter(i => i >= 0 && i <= last);
-    Promise.all(wanted.map(i => from.want(i))).then(() => { if (from === sound) draw(); }).catch(() => {});
+    const wanted = [piece - 1, piece, piece + 1].filter(i => i >= 0 && i <= last && !sound.get(i));
+    if (wanted.length) Promise.all(wanted.map(i => from.want(i))).then(() => { if (waiting && from === sound) draw(); }).catch(() => {});
   }
 
   function renderWave(now) {
@@ -418,14 +298,13 @@
     const middle = H / 2, tall = middle * 0.94;
     pen.fillStyle = colour.ink;
     for (let x = 0; x < W; x++) {
-      const seconds = view.from + (x + 0.5) / W * (view.to - view.from);
-      const place = part => clamp(Math.floor((seconds - part.from) / (part.to - part.from) * part.columns), 0, part.columns - 1);
-      const near = close && seconds >= close.from && seconds <= close.to && place(close) < close.reached;
-      const part = near ? close : whole;
-      if (!part) break;
-      const c = place(part);
+      const seconds = view.from + (x + 0.5) / W * (view.to - view.from), frame = seconds * sound.rate;
+      let tile = null;
+      for (const size of [step, before, whole]) if (size && !tile) tile = tiles.get(keyOf(size, Math.floor(frame / size / TILE)));
+      if (!tile) continue;
+      const c = clamp(Math.floor((frame - tile.first) / tile.size), 0, tile.count - 1);
       pen.globalAlpha = seconds < now ? 1 : 0.55;
-      const top = Math.min(1, part.high[c]), bottom = Math.max(-1, part.low[c]);
+      const top = Math.min(1, tile.high[c]), bottom = Math.max(-1, tile.low[c]);
       pen.fillRect(x, middle - top * tall, 1, Math.max(1, (top - bottom) * tall));
     }
     pen.globalAlpha = 1;
@@ -462,7 +341,7 @@
     pen.fillStyle = colour.dim;
     pen.fillText('L', x - r / 2 - 12, y - r / 2 - 4);
     pen.fillText('R', x + r / 2 + 12, y - r / 2 - 4);
-    const here = copy(Math.round(seconds * sound.rate) - LOOK / 2, LOOK, left, right);
+    const here = copy(sound, Math.round(seconds * sound.rate) - LOOK / 2, LOOK, left, right);
     let ll = 0, rr = 0, lr = 0;
     if (here) {
       pen.strokeStyle = colour.ink;
@@ -496,7 +375,7 @@
     view.to = view.from + wide;
     draw();
     clearTimeout(later);
-    later = setTimeout(() => { if ($('lab') && sound) analyse().catch(fail); }, 120);
+    later = setTimeout(() => { if ($('lab') && sound) settle(); }, 120);
   }
   function zoom(by, at) {
     const span = clamp((view.to - view.from) * by, Math.min(2, length()), length());
@@ -507,6 +386,14 @@
     const span = view.to - view.from;
     if (sound && (seconds < view.from || seconds > view.to)) look(seconds - span / 2, span);
   }
+
+  /** With the whole track in view there is nothing to follow, so then it zooms in first. */
+  function setFollowing(centre) {
+    following = !(following && zoomed());
+    if (following && !zoomed()) look(centre - NEAR / 2, NEAR);
+    else draw();
+  }
+  const NEAR = 15;       // seconds
 
   // ---- The pointer
 
@@ -542,9 +429,12 @@
     if (id === 'lab-sound') {
       const at = spot(event.target, event), pin = pinAt(at);
       near = pin && pin.id;
-      hover = { seconds: at.seconds, hertz: at.hertz };
-    } else if (id === 'lab-levels') hover = { seconds: null, hertz: spot(event.target, event).hertz };
-    else if (id === 'lab-wave') hover = { seconds: spot(event.target, event).seconds, hertz: null };
+      hover = { share: clamp(at.x / at.width, 0, 1), hertz: at.hertz };
+    } else if (id === 'lab-levels') hover = { share: null, hertz: spot(event.target, event).hertz };
+    else if (id === 'lab-wave') {
+      const at = spot(event.target, event);
+      hover = { share: clamp(at.x / at.width, 0, 1), hertz: null };
+    }
     else hover = null;
     draw();
   });
@@ -555,6 +445,7 @@
     event.preventDefault();
     const along = event.shiftKey ? event.deltaY || event.deltaX : Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : 0;
     const span = view.to - view.from;
+    if (along) following = false;
     if (along) look(view.from + Math.sign(along) * span * 0.1, span);
     else if (event.deltaY) zoom(event.deltaY > 0 ? 1.25 : 0.8, spot(event.target, event).seconds);
   }, { passive: false });
@@ -587,7 +478,7 @@
     if (moment) return reveal(Number(moment.closest('[data-note]').dataset.at));
     const button = event.target.closest('canvas, button');
     if (!button || !sound) return;
-    const centre = clamp(window.Seal.where(), view.from, view.to);
+    const now = window.Seal.where(), centre = now >= view.from && now <= view.to ? now : (view.from + view.to) / 2;
     if (button.id === 'lab-sound') {
       const at = spot(button, event), pin = pinAt(at);
       if (pin) { shutAsk(); window.Seal.goToNote(pin.id); }
@@ -597,6 +488,7 @@
     else if (button.id === 'lab-in') zoom(0.5, centre);
     else if (button.id === 'lab-out') zoom(2, centre);
     else if (button.id === 'lab-all') look(0, length());
+    else if (button.id === 'lab-follow') setFollowing(now);
     else if (button.id === 'lab-no') shutAsk();
     else if (button.id === 'lab-here') {
       const { seconds } = ask;
@@ -616,45 +508,41 @@
   // ---- Coming and going. A saved to-do brings a new page with the same recording, which keeps its place and its picture.
 
   let place = 0;
+  let visit = 0;
   function fail() {
-    busy(0);
+    if ($('lab-busy')) $('lab-busy').style.width = 0;
     if ($('lab-problem')) $('lab-problem').hidden = false;
   }
 
   async function arrive() {
     hover = near = ask = listed = null;
-    const lab = $('lab');
-    if (!lab) {
-      job++;
-      sound = whole = close = average = null;
-      return;
-    }
-    const id = lab.dataset.version;
-    if (sound && sound.id === id) {
+    const lab = $('lab'), id = lab && lab.dataset.version;
+    if (lab && sound && sound.id === id) {
       if (!$('lab-wave').dataset.from) $('lab-wave').dataset.from = place;
-      analyse().catch(fail);
-      return draw();
+      return settle();
     }
-    const mine = ++job;
-    sound = whole = close = average = null;
+    const mine = ++visit;
+    dismiss();
+    if (!lab) return;
     try {
-      const opened = await openSound(id);
-      if (mine !== job) return;
-      sound = opened;
-      if (!sound.frames) return fail();
+      const opened = await open(url(id), 24) || await unpack(id);
+      if (mine !== visit) return;
+      if (!opened.frames) return fail();
+      sound = Object.assign(opened, { id });
+      voice = mono(sound);
       view.from = 0;
       view.to = length();
-      draw();
-      await analyse();
+      hire();
+      settle();
     } catch (error) {
-      if (mine <= job && $('lab') && $('lab').dataset.version === id) fail();
+      if (mine === visit) fail();
     }
   }
 
   function repaint() {
     if (!$('lab')) return;
     readColours();
-    [whole, close].forEach(part => part && paint(part, 0, part.columns));
+    tiles.forEach(paint);
     draw();
   }
 

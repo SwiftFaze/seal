@@ -5,7 +5,7 @@
   <div class="labtop">
     <h1 th:text="${track.name}">AB12</h1><button th:replace="~{parts :: play(${shown.id}, ${track.name})}"></button><span class="m" th:text="${shown.fileName}">ab12.wav</span>
     <div class="row end">
-      <button type="button" id="lab-out" aria-label="Zoom out" disabled>−</button><button type="button" id="lab-in" aria-label="Zoom in">+</button><button type="button" id="lab-all" disabled>Whole track</button>
+      <button type="button" id="lab-out" aria-label="Zoom out" disabled>−</button><button type="button" id="lab-in" aria-label="Zoom in">+</button><button type="button" id="lab-all" disabled>Whole track</button><button type="button" id="lab-follow" aria-pressed="false">Follow</button>
       <a class="btn" th:href="@{/tracks/{id}(id=${track.id},version=${shown.id})}">Close</a>
     </div>
   </div>
