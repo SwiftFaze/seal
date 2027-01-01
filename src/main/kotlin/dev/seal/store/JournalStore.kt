@@ -45,6 +45,10 @@ class JournalStore(
         jdbc.run("UPDATE commitments SET outcome = ? WHERE id = ?", outcome, id)
     }
 
+    fun remove(id: Long) {
+        jdbc.run("DELETE FROM commitments WHERE id = ?", id)
+    }
+
     fun sent(since: LocalDate): List<SentNudge> =
         jdbc.list("SELECT day, subject FROM nudges WHERE day >= ?", since) { SentNudge(it.day("day")!!, it.getString("subject")) }
 

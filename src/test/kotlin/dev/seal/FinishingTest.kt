@@ -201,6 +201,22 @@ class FinishingTest : SealTest() {
     }
 
     @Test
+    fun `a commitment made by mistake can be removed, an answered one can't`() {
+        submit("/commitments", "body" to "test")
+        val first = jdbc.sql("SELECT id FROM commitments").query(Long::class.java).single()
+        assertContains(page("/"), "/commitments/$first/remove")
+        assertNull(submit("/commitments/$first/remove"))
+        assertEquals(0, jdbc.sql("SELECT count(*) FROM commitments").query(Int::class.java).single())
+
+        assertNull(submit("/commitments", "body" to "Finish the mix"))
+        val second = jdbc.sql("SELECT id FROM commitments").query(Long::class.java).single()
+        jdbc.sql("UPDATE commitments SET due_on = '2020-01-05'").update()
+        assertContains(page("/"), "/commitments/$second/remove")
+        submit("/commitments/$second/answer", "outcome" to "DONE")
+        assertContains(assertNotNull(submit("/commitments/$second/remove")), "already answered")
+    }
+
+    @Test
     fun `a commitment is answered on Sunday, unless it is done early`() {
         assertNull(submit("/commitments", "body" to "Finish the mix"))
         assertContains(assertNotNull(submit("/commitments", "body" to "And another")), "One commitment")

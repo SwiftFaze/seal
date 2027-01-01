@@ -35,16 +35,20 @@
       <p class="large" th:text="${commitment.body}">Finish the mix</p>
       <p class="m" th:text="${'saved on ' + @fmt.count(evidence.daysSaved, 'day') + ', ' + @fmt.count(evidence.newVersions, 'export')}"></p>
     </div>
-    <form class="row plain" method="post" th:action="@{/commitments/{id}/answer(id=${commitment.id})}">
-      <button class="solid" name="outcome" value="DONE">Done</button>
-      <button name="outcome" value="PARTLY">Partly</button>
-      <button name="outcome" value="NO">No</button>
-    </form>
+    <div class="row">
+      <form class="row plain" method="post" th:action="@{/commitments/{id}/answer(id=${commitment.id})}">
+        <button class="solid" name="outcome" value="DONE">Done</button>
+        <button name="outcome" value="PARTLY">Partly</button>
+        <button name="outcome" value="NO">No</button>
+      </form>
+      <form class="plain" method="post" th:action="@{/commitments/{id}/remove(id=${commitment.id})}"><button class="link">Remove</button></form>
+    </div>
   </section>
   <div class="sunday" th:if="${commitment != null and !due}">
     <span class="dim">By Sunday</span><b th:text="${commitment.body}">Finish the mix</b>
     <span class="m" th:text="${'saved on ' + @fmt.count(evidence.daysSaved, 'day') + ', ' + @fmt.count(evidence.newVersions, 'export')}"></span>
     <form class="plain end" method="post" th:action="@{/commitments/{id}/answer(id=${commitment.id})}"><button name="outcome" value="DONE">Already done</button></form>
+    <form class="plain" method="post" th:action="@{/commitments/{id}/remove(id=${commitment.id})}"><button class="link">Remove</button></form>
   </div>
   <th:block th:if="${commitment == null and !#lists.isEmpty(runs)}">
     <div class="sunday tight" th:if="${answered != null}" th:with="how=${answered.outcome.name()}">
