@@ -176,13 +176,49 @@ class PagesTest : SealTest() {
     }
 
     @Test
+    fun `the player shows one export, and a to-do keeps its frequency`() {
+        val id = trackWithExport()
+        val version = jdbc.sql("SELECT id FROM versions").query(Long::class.java).single()
+        assertContains(page("/tracks/$id"), "/tracks/$id/player?version=$version")
+        val say = { body: String, seconds: Any, hertz: Any ->
+            val moment = arrayOf("versionId" to version, "seconds" to seconds, "hertz" to hertz)
+            submit("/tracks/$id/notes", "kind" to "TODO", "body" to body, *moment)
+        }
+        say("Boxy", 1.5, 210.4)
+        say("Harsh", 1, 3456)
+        say("Hiss", 0.5, 12000)
+        say("Longer", 1, "")
+        say("No such place", 99, 100)
+        say("No such sound", 1, 99000)
+        val html = page("/tracks/$id/player")
+        listOf("0:01, 210 Hz", "0:01, 3.5 kHz", "0:00, 12 kHz").forEach { assertContains(html, it) }
+        listOf("data-hertz=\"210.4\"", "data-version=\"$version\"").forEach { assertContains(html, it) }
+        assertEquals(3, "data-hertz".toRegex().findAll(html).count())
+        // From any other page such a to-do leads into the player.
+        submit("/projects", "name" to "Song", "kind" to "SINGLE", "trackId" to id)
+        assertContains(page("/"), "href=\"/tracks/$id/player\"")
+        submit("/tracks", "name" to "Silent")
+        mvc.perform(get("/tracks/${trackId("Silent")}/player")).andExpect(redirectedUrl("/tracks/${trackId("Silent")}"))
+    }
+
+    @Test
+    fun `a project shows how long its tracks are apart from how far along`() {
+        val id = trackWithExport()
+        submit("/projects", "name" to "Song", "kind" to "SINGLE", "trackId" to id)
+        val html = page("/projects/${tracks.find(id)?.projectId}")
+        listOf("width:88.0%", "Today 0%", "Arrangement").forEach { assertContains(html, it) }
+        assertFalse(html.contains("no export"))
+    }
+
+    @Test
     fun `a cover can come straight from a file`() {
         submit("/projects", "name" to "Song", "kind" to "SINGLE")
         val id = jdbc.sql("SELECT id FROM projects").query(Long::class.java).single()
-        assertContains(assertNotNull(send("/projects/$id/cover-file", "loop.mp3", "ID3 and so on".toByteArray())), "has to be an image")
-        assertNull(send("/projects/$id/cover-file", "art.png", png))
-        assertContains(page("/projects/$id"), "Change cover")
-        assertNull(send("/projects/$id/describe", "new.png", png, "name" to "Song", "alias" to "", "deadline" to "2027-05-01"))
+        val fields = arrayOf("name" to "Song", "alias" to "", "deadline" to "2027-05-01")
+        val sound = "ID3 and so on".toByteArray()
+        assertContains(assertNotNull(send("/projects/$id/describe", "loop.mp3", sound, *fields)), "has to be an image")
+        assertContains(page("/projects/$id"), "No cover")
+        listOf("art.png", "new.png").forEach { assertNull(send("/projects/$id/describe", it, png, *fields)) }
         // Only the new one is left, in the database and on disk.
         val cover = jdbc.sql("SELECT id FROM board_items").query(Long::class.java).single()
         assertContains(page("/projects/$id"), "/covers/$cover")

@@ -61,14 +61,15 @@ data class ProjectView(
     val tracks: List<TrackView>,
     /** Its date, and where it is heading. */
     val heading: String,
-    /** The same with what was planned for today, for where no drawing shows it. */
-    val dueLine: String,
 ) {
     val project get() = standing.project
     val percent get() = standing.percent
     val closed get() = tracks.count { it.track.locked }
 
-    val stages get() = Stage.of(project.kind).joinToString("|") { "${it.label}:${it.weight(project.kind)}" }
+    val stages get() = Stage.of(project.kind).associate { it.label to it.weight(project.kind) }
+
+    /** The length its tracks are drawn against. */
+    val longest get() = tracks.maxOfOrNull { it.latest?.seconds ?: 0.0 } ?: 0.0
 
     /** Its tracks as one row of waveforms; a track with no export leaves an empty place. */
     val waves get() = tracks.joinToString(";") { it.wave?.outline.orEmpty() }
@@ -155,8 +156,7 @@ class Views(
         written = track?.let { Drawing.written(it, version.seconds) } ?: 1.0,
     )
 
-    fun project(standing: Standing) =
-        ProjectView(standing, standing.tracks.map { track(it, standing.project.kind) }, heading(standing), dueLine(standing))
+    fun project(standing: Standing) = ProjectView(standing, standing.tracks.map { track(it, standing.project.kind) }, heading(standing))
 
     /** Whether a track was saved, for each of the last two months' days, oldest first. */
     fun lastDays(sessions: List<LocalDate>): List<HeatDay> {
@@ -175,11 +175,6 @@ class Views(
     }
 
     private fun heading(standing: Standing) = listOfNotNull(due(standing), landing(standing.pace)).joinToString(" ")
-
-    private fun dueLine(standing: Standing): String {
-        val planned = "Planned for today: ${standing.pace.planned}%."
-        return listOfNotNull(due(standing), planned, landing(standing.pace)).joinToString(" ")
-    }
 
     private fun landing(pace: Pace): String? {
         val landsOn = pace.landsOn ?: return null

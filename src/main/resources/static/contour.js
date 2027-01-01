@@ -1,11 +1,9 @@
-// The drawings: each waveform as contour lines, along a lane, round the ring or small in a list. They read the page's
+// The drawings: each waveform as contour lines, round the ring or small in a list. They read the page's
 // data attributes and draw only when something changed, so Seal costs nothing while Live is working.
 window.Contour = (function () {
   'use strict';
 
   const TAU = Math.PI * 2;
-  const HEAD = 52;               // the room above the first lane, as .lanes has it
-  const LANE = 76;
   const FLIGHT = 520;            // how long the sight takes to a new target, in ms
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -19,7 +17,6 @@ window.Contour = (function () {
     version: null,               // the version that is loaded in the deck
     at: 0,
     playing: false,
-    picked: null,                // the lane in the sight
     note: null,                  // the to-do in the sight
     moment: null,                // seconds the next note will be pinned to
     marks: null,                 // section starts being set, in seconds
@@ -194,44 +191,6 @@ window.Contour = (function () {
   // ---- The drawings
 
   const DRAW = {
-    lanes(canvas) {
-      const box = canvas.parentElement;
-      const lanes = [...box.querySelectorAll('.lane')];
-      if (!lanes.length) return;
-      const stages = box.dataset.stages.split('|').map(s => s.split(':'));
-      const edges = stages.reduce((all, s) => [...all, all[all.length - 1] + Number(s[1])], [0]);
-      const live = box.dataset.live === 'true', planned = Number(box.dataset.planned), narrow = W < 420;
-      const X = percent => 26 + percent / 100 * (W - 52), Y = i => HEAD + i * LANE + LANE / 2;
-      const bottom = HEAD + lanes.length * LANE, last = edges.length - 1;
-      edges.forEach((e, i) => line([[X(e), HEAD - 10], [X(e), bottom]], i === last ? colour.ink : colour.strong, 1, i === last ? 0.9 : 0.4));
-      if (!narrow) {
-        const size = W < 620 ? 10 : 12, letter = W < 620 ? 6.1 : 7.3;
-        stages.forEach(([name], i) => {
-          const room = X(edges[i + 1]) - X(edges[i]);
-          const label = room < name.length * letter + 2 ? name.slice(0, Math.max(3, Math.floor(room / letter) - 1)) : name;
-          text(label, (X(edges[i]) + X(edges[i + 1])) / 2, HEAD - 20, colour.dim, 'center', size);
-        });
-      }
-      const picked = box.dataset.pick === 'dock' ? lanes.findIndex(l => l.dataset.lane === state.picked) : -1;
-      lanes.forEach((lane, i) => {
-        const y = Y(i), x = X(Number(lane.dataset.percent)), closed = lane.dataset.closed === 'true', wave = waveOf(lane);
-        if (wave) contour(wave, X(0), x, y, 34, i === picked || closed ? 1 : 0.7);
-        else dashed([1.5, 4], () => line([[X(0), y - 12], [x, y - 12], [x, y + 12], [X(0), y + 12]], colour.mid, 1.2, 1, true));
-        dashed([2, 5], () => line([[x, y], [X(100), y]], colour.strong, 1.2));
-        if (live && !closed && x < X(planned)) dashed([5, 4], () => line([[x, y], [X(planned), y]], colour.red, 1.3));
-        dot(x, y, 6, i === picked && live ? colour.red : colour.ink);
-      });
-      if (!live) return;
-      line([[X(planned), HEAD - 10], [X(planned), bottom]], colour.red, 1.5);
-      const today = narrow ? planned + '%' : 'Today ' + planned + '%';
-      text(today, clamp(X(planned), 40, W - 40), narrow ? HEAD - 20 : 12, colour.red, 'center', 12, colour.sunk);
-      const r = narrow ? 18 : 30;
-      lanes.forEach((lane, i) => {
-        if (lane.dataset.focus === 'true' && i !== picked) corners(X(Number(lane.dataset.percent)), Y(i), r - 2, colour.ink, 1.3, 7);
-      });
-      if (picked >= 0) lockOn('lanes ' + (box.dataset.order || ''), state.picked, X(Number(lanes[picked].dataset.percent)), Y(picked), r);
-    },
-
     ring(canvas) {
       const wave = waveOf(canvas), setting = state.marks !== null;
       const x = W / 2, y = H / 2, R = Math.min(W * 0.8, H) * 0.37, at = polar(x, y);

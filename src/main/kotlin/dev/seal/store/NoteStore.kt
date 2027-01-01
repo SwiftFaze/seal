@@ -19,6 +19,7 @@ class NoteStore(
             versionId = rs.id("version_id"),
             kind = NoteKind.valueOf(rs.getString("kind")),
             atSeconds = rs.getDouble("at_seconds").takeUnless { rs.wasNull() },
+            hertz = rs.getDouble("hertz").takeUnless { rs.wasNull() },
             body = rs.getString("body"),
             createdAt = rs.time("created_at")!!,
             doneAt = rs.time("done_at"),
@@ -41,11 +42,12 @@ class NoteStore(
 
     fun insert(note: Note): Long =
         jdbc.insert(
-            "INSERT INTO notes (track_id, version_id, kind, at_seconds, body, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+            "INSERT INTO notes (track_id, version_id, kind, at_seconds, hertz, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
             note.trackId,
             note.versionId,
             note.kind,
             note.atSeconds,
+            note.hertz,
             note.body,
             note.createdAt,
         )

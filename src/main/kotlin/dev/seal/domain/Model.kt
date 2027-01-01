@@ -91,6 +91,8 @@ data class Note(
     val versionId: Long?,
     val kind: NoteKind,
     val atSeconds: Double?,
+    /** The frequency it is about; only together with a moment. */
+    val hertz: Double?,
     val body: String,
     val createdAt: LocalDateTime,
     val doneAt: LocalDateTime?,

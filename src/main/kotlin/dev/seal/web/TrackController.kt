@@ -22,6 +22,9 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.multipart.MultipartFile
 import org.springframework.web.servlet.mvc.support.RedirectAttributes
 
+/** Open ones first, then by their moment; the ones about the whole track last. */
+private val IN_SONG_ORDER = compareBy<Note>({ it.done }, { it.atSeconds ?: Double.MAX_VALUE }, { it.id })
+
 @Controller
 @RequestMapping("/tracks")
 class TrackController(
@@ -186,10 +189,29 @@ class TrackController(
         versions.unassign(versionId)
         return request.back("/tracks/$id")
     }
+}
 
-    private companion object {
-        /** Open ones first, then by their moment; the ones about the whole track last. */
-        val IN_SONG_ORDER = compareBy<Note>({ it.done }, { it.atSeconds ?: Double.MAX_VALUE }, { it.id })
+/** One export up close: what sounds when, how loud and how wide, with the to-dos at their place in it. */
+@Controller
+class PlayerController(
+    private val service: TrackService,
+    private val versions: VersionStore,
+    private val notes: NoteStore,
+) {
+    @GetMapping("/tracks/{id}/player")
+    fun page(
+        @PathVariable id: Long,
+        @RequestParam(required = false) version: Long?,
+        model: Model,
+    ): String {
+        val track = service.get(id)
+        val all = versions.ofTrack(id)
+        val shown = all.firstOrNull { it.id == version } ?: all.firstOrNull() ?: return "redirect:/tracks/$id"
+        model.addAttribute("track", track)
+        model.addAttribute("project", service.projectOf(track))
+        model.addAttribute("shown", shown)
+        model.addAttribute("todos", notes.ofTrack(id).filter { it.kind == NoteKind.TODO }.sortedWith(IN_SONG_ORDER))
+        return "player"
     }
 }
 
@@ -247,9 +269,10 @@ class NoteController(
         @RequestParam body: String,
         @RequestParam(required = false) versionId: Long?,
         @RequestParam(required = false) seconds: Double?,
+        @RequestParam(required = false) hertz: Double?,
         request: HttpServletRequest,
     ): String {
-        service.add(id, kind, body, Moment(versionId, seconds))
+        service.add(id, kind, body, Moment(versionId, seconds, hertz))
         return request.back("/tracks/$id")
     }
 

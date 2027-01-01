@@ -16,13 +16,16 @@ same cut-off early: once a track's stages are done you close it, and from then o
   *Unsorted*.
 - **The track as a ring.** Its waveform goes once round a circle. Click it to pin a to-do to a moment, and set where each
   section starts to see which part isn't written yet. To-dos stay with the track from one export to the next.
+- **A player that shows the sound.** A spectrogram, the spectrum, the waveform and the stereo image of an export, all at the same
+  moment and frequency under the pointer. Click the spectrogram to write a to-do at that time and frequency; scroll to zoom.
 - **Stages that add up to a percentage**, with a polish list that ends at five fixes.
 - **Time in Live.** Counted while Live is in front and you touched a key or the mouse in the last five minutes, per set.
   Nothing about other programs is kept.
 - **Now is the dashboard.** The to-dos of everything that is running, how each project is doing against its plan, and your
   week. *Year* has the same for a whole year: the days, the hours, the tracks and what came out. Everything that changes a project is on the project's own page.
-- **Pages open clean.** *Edit* next to a list brings out its controls. Playing, comparing, ticking stages and to-dos, writing
-  notes, and adding projects, and tracks don't need it.
+- **Pages open clean.** *Edit* next to a list brings out its controls, and a project has one window for its name, date,
+  cover and tracks. Playing, comparing, ticking stages and to-dos, writing
+  notes and starting projects don't need it.
 - **Closing.** Reopening a closed track takes a written reason, and Seal asks when you save one in Live anyway. Ideas
   that come too late go under *After release*.
 - **One EP and one single at a time**, and at most two EP tracks in focus. The vault lists every track, and

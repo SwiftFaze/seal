@@ -28,6 +28,8 @@
     }
   };
 
+  window.Tips = GRAPHS;    // player.js adds its own
+
   function hide() {
     tip.hidden = true;
     if (!over) return;
@@ -37,10 +39,10 @@
   }
 
   function show(event) {
-    var at = event.target.closest('[data-tip], canvas[data-draw="run"], canvas[data-draw="ring"]');
+    var at = event.target.closest('[data-tip], canvas[data-draw="run"], canvas[data-draw="ring"], canvas[data-graph]');
     if (!at) return hide();
     if (over !== at) hide();
-    var graph = GRAPHS[at.dataset.draw];
+    var graph = GRAPHS[at.dataset.graph || at.dataset.draw];
     var words = graph ? graph(at, event) : at.dataset.tip;
     if (!words) return hide();
     over = at;

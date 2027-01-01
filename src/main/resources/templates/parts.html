@@ -18,28 +18,6 @@
 <!-- A cover, or the place where one will be. -->
 <th:block th:fragment="cover(project)"><img th:if="${project.coverId}" class="cover" th:src="@{/covers/{id}(id=${project.coverId})}" th:alt="${'Cover of ' + project.name}"><div th:unless="${project.coverId}" class="cover none"><span class="dim">No cover</span></div></th:block>
 
-<!-- Every track of a project in its own row. The canvas under the rows draws them on the project's stages. -->
-<div class="lanes" th:fragment="lanes(p, pick)" th:attr="data-stages=${p.stages},data-planned=${p.standing.pace.planned},data-live=${p.project.active},data-pick=${pick},data-order=${p.project.releasedAt == null ? '/projects/' + p.project.id + '/order' : null}">
-  <canvas data-draw="lanes" role="img" th:attr="aria-label=${'Each track of ' + p.project.name + ' at its percentage' + (p.project.active ? ', with a red line at ' + p.standing.pace.planned + '% for today' : '')}"></canvas>
-  <div class="lane" th:each="view, i : ${p.tracks}" th:with="t=${view.track}" th:attr="data-lane=${t.id},data-percent=${view.percent},data-closed=${t.locked},data-focus=${view.inFocus},data-wave=${view.wave?.outline},data-written=${view.wave?.written},data-version=${view.wave?.versionId},data-seconds=${view.wave?.seconds}">
-    <div class="who">
-      <a th:href="@{/tracks/{id}(id=${t.id})}" th:text="${t.name}">AB12</a><th:block th:replace="~{parts :: tag(${view})}"></th:block>
-      <p class="dim" th:text="${t.locked ? (t.reopened ? 'Saved again' : '') : view.now}">Polish</p>
-    </div>
-    <span class="far" th:attr="data-tip=${view.percent + '%, ' + view.now + (p.project.active ? '&#10;planned for today ' + p.standing.pace.planned + '%' : '')}"></span>
-    <div class="out">
-      <span class="m v"><span class="ink" th:text="${view.percent + '%'}">54%</span><br><th:block th:text="${view.latest == null ? 'no export' : (p.project.releasedAt != null or t.lastSavedAt == null ? @fmt.length(view.latest.seconds) : @fmt.ago(t.lastSavedAt))}"></th:block></span>
-      <span class="v"><th:block th:replace="~{parts :: playTrack(${view})}"></th:block></span>
-      <th:block th:if="${p.project.releasedAt == null}">
-        <button type="button" class="play e" data-move="-1" th:disabled="${i.first}" th:attr="aria-label=${'Move ' + t.name + ' up'}"><svg viewBox="0 0 14 14"><path d="M7 3l5 8H2z"/></svg></button>
-        <button type="button" class="play e" data-move="1" th:disabled="${i.last}" th:attr="aria-label=${'Move ' + t.name + ' down'}"><svg viewBox="0 0 14 14"><path d="M7 11L2 3h10z"/></svg></button>
-        <form class="e" method="post" th:action="@{/projects/{p}/tracks/{t}/remove(p=${p.project.id},t=${t.id})}"><button class="play" th:attr="aria-label=${'Take ' + t.name + ' off ' + p.project.name}"><svg class="x" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12"/></svg></button></form>
-      </th:block>
-    </div>
-  </div>
-  <p class="empty dim" th:if="${#lists.isEmpty(p.tracks)}" th:text="${'No tracks on ' + p.project.name + ' yet.'}"></p>
-</div>
-
 <!-- What stands between a running project and its release. -->
 <section th:fragment="release(p)" th:with="ep=${p.project.kind.name() == 'EP'}">
   <h2>Release</h2>
@@ -79,11 +57,11 @@
 </div>
 
 <!-- One written line. "ticks" is whether it can be ticked, "here" whether this is its track's own page. -->
-<li class="todo" th:fragment="note(note, ticks, here)" th:classappend="${note.done} ? 'done'" th:attr="data-note=${note.id},data-at=${note.atSeconds},data-pin=${here and note.kind.name() == 'TODO' and note.atSeconds != null ? 'true' : null}">
+<li class="todo" th:fragment="note(note, ticks, here)" th:classappend="${note.done} ? 'done'" th:attr="data-note=${note.id},data-at=${note.atSeconds},data-hertz=${note.hertz},data-pin=${here and note.kind.name() == 'TODO' and note.atSeconds != null ? 'true' : null}">
   <form class="plain" th:if="${ticks}" method="post" th:action="@{/tracks/{t}/notes/{n}/done(t=${note.trackId},n=${note.id})}"><input type="hidden" name="done" th:value="${!note.done}"><button class="tick" th:attr="aria-pressed=${note.done},aria-label=${'Done: ' + note.body}"></button></form>
   <th:block th:if="${note.atSeconds != null}">
-    <button type="button" class="at" th:if="${here}" th:attr="data-moment=${note.id}" aria-pressed="false" th:text="${@fmt.length(note.atSeconds)}">1:42</button>
-    <a class="at" th:unless="${here}" th:href="@{/tracks/{t}(t=${note.trackId})}" th:attr="data-goto=${note.id}" th:text="${@fmt.length(note.atSeconds)}">1:42</a>
+    <button type="button" class="at" th:if="${here}" th:attr="data-moment=${note.id}" aria-pressed="false" th:text="${@fmt.moment(note)}">1:42</button>
+    <a class="at" th:unless="${here}" th:href="${'/tracks/' + note.trackId + (note.hertz != null ? '/player' : '')}" th:attr="data-goto=${note.id}" th:text="${@fmt.moment(note)}">1:42</a>
   </th:block>
   <span class="say-what" th:text="${note.body}">Snare too loud</span>
   <span class="tools e" th:if="${here}">
@@ -107,39 +85,49 @@
   </form>
 </dialog>
 
-<th:block th:fragment="projectDialogs(p, vault)">
-  <dialog id="edit-project" aria-labelledby="edit-project-title">
+<!-- One line of the track list being edited. project.js moves, adds and removes them; nothing is saved before Save. -->
+<li th:fragment="member(id, name, focused, locked, ep)">
+  <input type="hidden" name="track" th:value="${id}"><input type="hidden" name="title" th:value="${name}"><input type="hidden" name="focused" th:value="${focused}">
+  <span data-name th:text="${name}">AB12</span>
+  <span class="dim" th:if="${locked}">Closed</span>
+  <button type="button" class="link" data-focus th:if="${ep and !locked}" th:text="${focused ? 'In focus' : 'Put in focus'}">Put in focus</button>
+  <button type="button" class="play" data-move="-1" aria-label="Move up"><svg viewBox="0 0 14 14"><path d="M7 3l5 8H2z"/></svg></button>
+  <button type="button" class="play" data-move="1" aria-label="Move down"><svg viewBox="0 0 14 14"><path d="M7 11L2 3h10z"/></svg></button>
+  <button type="button" class="play" data-off aria-label="Take off"><svg class="x" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+</li>
+
+<th:block th:fragment="projectDialogs(p, vault)" th:with="ep=${p.project.kind.name() == 'EP'}">
+  <dialog id="edit-project" class="wide" aria-labelledby="edit-project-title">
     <form method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/projects/{id}/describe(id=${p.project.id})}">
       <h2 id="edit-project-title" th:text="${'Edit ' + p.project.name}">Edit EP</h2>
-      <label>Name<input name="name" required maxlength="80" th:value="${p.project.name}" autofocus></label>
-      <label>Alias (optional)<input name="alias" maxlength="40" th:value="${p.project.alias}"></label>
-      <label th:if="${!p.project.parked}">Release date<input type="date" name="deadline" required th:value="${p.project.deadline}"></label>
-      <label>Cover (optional)<input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+      <div class="halves">
+        <div>
+          <label>Name<input name="name" required maxlength="80" th:value="${p.project.name}" autofocus></label>
+          <label>Alias (optional)<input name="alias" maxlength="40" th:value="${p.project.alias}"></label>
+          <label th:if="${!p.project.parked}">Release date<input type="date" name="deadline" required th:value="${p.project.deadline}"></label>
+          <label>Cover (optional)<input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+        </div>
+        <div id="members" th:attr="data-most=${ep ? null : '1'}">
+          <input type="hidden" name="listed" value="true">
+          <div class="adds"><label for="add-track" th:text="${ep ? 'Add a track' : 'Track'}">Add a track</label>
+            <div class="picker" data-adds><input type="hidden"><input type="text" id="add-track" role="combobox" placeholder="Find in the vault, or type a new name" maxlength="80" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="track-choices">
+              <ul id="track-choices" class="choices" role="listbox" aria-label="Tracks" hidden>
+                <li th:each="t : ${vault}" role="option" aria-selected="false" th:id="${'choice-' + t.id}" th:attr="data-value=${t.id},data-name=${t.name},data-words=${t.name + ' ' + (t.alias ?: '')}"><span th:text="${t.name}">AB12</span><span class="m" th:text="${@fmt.ago(t.lastSavedAt)}">today</span></li>
+                <li th:each="v : ${p.tracks}" role="option" aria-selected="false" th:id="${'choice-' + v.track.id}" th:attr="data-value=${v.track.id},data-name=${v.track.name},data-words=${v.track.name}"><span th:text="${v.track.name}">AB12</span></li>
+                <li role="option" aria-selected="false" id="choice-new" data-new data-value="" hidden><span></span><span class="m">new</span></li>
+                <li class="dim" data-none role="presentation" hidden>Nothing to add.</li>
+              </ul></div></div>
+          <ul class="members"><th:block th:each="v : ${p.tracks}"><li th:replace="~{parts :: member(${v.track.id}, ${v.track.name}, ${v.track.focused}, ${v.track.locked}, ${ep and p.project.active})}"></li></th:block></ul>
+          <template id="new-member"><li th:replace="~{parts :: member('', '', false, false, ${ep and p.project.active})}"></li></template>
+        </div>
+      </div>
       <p class="problem" role="alert" hidden></p>
-      <div class="row dfoot"><button class="solid">Save</button><button type="button" data-close>Cancel</button></div>
-    </form>
-    <form class="row dx" th:if="${!p.project.parked}" method="post" th:action="@{/projects/{id}/park(id=${p.project.id})}"><input type="hidden" name="parked" value="true"><button class="link">Park it</button></form>
-    <form class="row dx" method="post" th:action="@{/projects/{id}/delete(id=${p.project.id})}" data-confirm="Delete this project? Its tracks, notes and versions stay, back in the vault."><button class="link">Delete it</button></form>
-  </dialog>
-
-  <dialog id="new-cover" aria-labelledby="new-cover-title">
-    <form method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/projects/{id}/cover-file(id=${p.project.id})}">
-      <h2 id="new-cover-title">Cover</h2>
-      <label>Image<input type="file" name="file" required accept="image/png,image/jpeg,image/gif,image/webp" autofocus></label>
-      <p class="problem" role="alert" hidden></p>
-      <div class="row dfoot"><button class="solid">Use it</button><button type="button" data-close>Cancel</button></div>
-    </form>
-  </dialog>
-
-  <dialog id="add-track" aria-labelledby="add-track-title">
-    <form method="post" th:action="@{/projects/{id}/tracks(id=${p.project.id})}">
-      <h2 id="add-track-title" th:text="${'Add a track to ' + p.project.name}">Add a track</h2>
-      <label>From the vault<select name="trackId" autofocus><option value="">A new one</option><option th:each="t : ${vault}" th:value="${t.id}" th:text="${t.name}"></option></select></label>
-      <label>Name, if it's new<input name="name" maxlength="80"></label>
-      <p class="problem" role="alert" hidden></p>
-      <div class="row dfoot"><button class="solid">Add track</button><button type="button" data-close>Cancel</button></div>
+      <div class="row dfoot"><button class="solid">Save</button><button type="button" data-close>Cancel</button>
+        <span class="row aside"><button class="link" form="park-project" th:if="${!p.project.parked}">Park it</button><button class="link" form="delete-project">Delete it</button></span></div>
     </form>
   </dialog>
+  <form id="park-project" hidden th:if="${!p.project.parked}" method="post" th:action="@{/projects/{id}/park(id=${p.project.id})}"><input type="hidden" name="parked" value="true"></form>
+  <form id="delete-project" hidden method="post" th:action="@{/projects/{id}/delete(id=${p.project.id})}" data-confirm="Delete this project? Its tracks, notes and versions stay, back in the vault."></form>
 
   <dialog id="release-project" aria-labelledby="release-project-title" th:if="${p.ready}">
     <form method="post" th:action="@{/projects/{id}/release(id=${p.project.id})}">

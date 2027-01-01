@@ -195,7 +195,7 @@ class TrackService(
     }
 
     companion object {
-        const val MAX_FOCUS = 2
+        internal const val MAX_FOCUS = 2
         private const val MAX_SECTIONS = 12
     }
 }

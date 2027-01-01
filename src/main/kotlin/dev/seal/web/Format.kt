@@ -1,5 +1,6 @@
 package dev.seal.web
 
+import dev.seal.domain.Note
 import org.springframework.stereotype.Component
 import java.time.Clock
 import java.time.LocalDate
@@ -8,6 +9,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** How dates, lengths and counts read on the page; templates call it as `@fmt`. */
 @Component("fmt")
@@ -18,6 +20,16 @@ class Format(
         val whole = seconds.toInt()
         return "%d:%02d".format(whole / MINUTE, whole % MINUTE)
     }
+
+    /** Where a note is in its recording: "1:42", or "1:42, 210 Hz". */
+    fun moment(note: Note): String = length(note.atSeconds ?: 0.0) + (note.hertz?.let { ", ${hertz(it)}" } ?: "")
+
+    private fun hertz(value: Double) =
+        when {
+            value < KILO -> "${value.roundToInt()} Hz"
+            value < 10 * KILO -> "%.1f kHz".format(Locale.ENGLISH, value / KILO)
+            else -> "${(value / KILO).roundToInt()} kHz"
+        }
 
     fun day(day: LocalDate): String = day.format(if (day.year == LocalDate.now(clock).year) SHORT else LONG)
 
@@ -51,6 +63,7 @@ class Format(
 
     private companion object {
         const val MINUTE = 60
+        const val KILO = 1000
         const val MONTH = 30L
         const val TWO_MONTHS = 60L
         const val YEAR = 365L

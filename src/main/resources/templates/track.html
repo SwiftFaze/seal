@@ -41,8 +41,9 @@
         <i hidden th:each="s : ${t.sections}" th:attr="data-section=${s.name},data-start=${s.startsAt}"></i>
       </th:block>
       <div class="secbar" th:if="${shown == null}"><span>No export yet</span><button type="button" data-open="new-wav">Add a WAV</button></div>
-      <div class="secbar" id="times-off" th:if="${shown != null and !t.locked and #lists.size(t.sections) > 1}">
-        <button type="button" class="end" id="times-start" th:text="${timed ? 'Change section times' : 'Set section times'}">Set section times</button>
+      <div class="secbar" id="times-off" th:if="${shown != null}">
+        <a class="btn" th:href="@{/tracks/{id}/player(id=${t.id},version=${shown.id})}">Open player</a>
+        <button type="button" class="end" id="times-start" th:if="${!t.locked and #lists.size(t.sections) > 1}" th:text="${timed ? 'Change section times' : 'Set section times'}">Set section times</button>
       </div>
       <form class="secbar" id="times" hidden method="post" th:if="${shown != null and !t.locked}" th:action="@{/tracks/{id}/sections/times(id=${t.id})}">
         <input type="hidden" name="starts">

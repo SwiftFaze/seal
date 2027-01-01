@@ -24,15 +24,25 @@
 
   function filter() {
     // With a track already chosen, opening the list again offers all of them.
-    var text = chosen(open).value ? '' : field(open).value;
+    var text = chosen(open).value ? '' : field(open).value.trim();
     var words = text.toLowerCase().split(/\s+/).filter(Boolean);
     var shown = choices().filter(function (choice) {
+      if (choice.dataset.new !== undefined) return offerNew(choice, text);
       var name = choice.dataset.words.toLowerCase();
-      choice.hidden = !words.every(function (word) { return name.indexOf(word) >= 0; });
+      choice.hidden = !!choice.dataset.taken || !words.every(function (word) { return name.indexOf(word) >= 0; });
       return !choice.hidden;
     });
     list().querySelector('[data-none]').hidden = shown.length > 0;
     activate(words.length ? shown[0] : null);
+  }
+
+  /** The last choice, where a name that isn't there yet can be added. */
+  function offerNew(choice, name) {
+    var there = choices().some(function (other) { return (other.dataset.name || '').toLowerCase() === name.toLowerCase() && other !== choice; });
+    choice.hidden = !name || there;
+    choice.dataset.name = name;
+    choice.firstElementChild.textContent = name;
+    return !choice.hidden;
   }
 
   function show(box) {
@@ -59,10 +69,19 @@
   function set(box, id, name) {
     chosen(box).value = id;
     if (name !== undefined) field(box).value = name;
-    field(box).setCustomValidity(id || !field(box).value ? '' : 'Pick a track from the list.');
+    if (box.dataset.adds === undefined) field(box).setCustomValidity(id || !field(box).value ? '' : 'Pick a track from the list.');
   }
 
   function take(choice) {
+    // A picker that adds to a list passes its choice on and is ready for the next one.
+    if (open.dataset.adds !== undefined) {
+      var picked = { id: choice.dataset.value, name: choice.dataset.name };
+      var box = open;
+      field(box).value = '';
+      hide();
+      box.dispatchEvent(new CustomEvent('seal:picked', { bubbles: true, detail: picked }));
+      return;
+    }
     set(open, choice.dataset.value, choice.dataset.name);
     hide();
   }
@@ -96,7 +115,7 @@
   document.addEventListener('focusout', function (event) {
     if (!open || pickerOf(event) !== open) return;
     // A name typed in full counts as chosen, if only one track has it.
-    if (!chosen(open).value) {
+    if (!chosen(open).value && open.dataset.adds === undefined) {
       var name = field(open).value.trim().toLowerCase();
       var same = choices().filter(function (choice) { return choice.dataset.name.toLowerCase() === name; });
       if (same.length === 1) return take(same[0]);

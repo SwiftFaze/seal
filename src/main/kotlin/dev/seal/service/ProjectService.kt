@@ -34,6 +34,21 @@ data class Plan(
     val firstTrackId: Long? = null,
 )
 
+/** One line of an edited track list: a track, or only the name of a new one. */
+data class Member(
+    val trackId: Long?,
+    val name: String,
+    val focused: Boolean,
+)
+
+/** A project as it was edited. Without [members] its tracks stay as they are. */
+data class Description(
+    val name: String,
+    val alias: String,
+    val deadline: LocalDate?,
+    val members: List<Member>? = null,
+)
+
 @Service
 class ProjectService(
     private val projects: ProjectStore,
@@ -79,18 +94,18 @@ class ProjectService(
         throw RuleBroken("You're already working on ${current.name}. Release it or park it before starting another ${kind.label}.")
     }
 
+    @Transactional
     fun describe(
         id: Long,
-        name: String,
-        alias: String,
-        deadline: LocalDate?,
+        to: Description,
     ) {
         val project = unreleased(id)
         // A date that has slipped may stay, so an overdue project can still be renamed.
-        val due = deadline ?: project.deadline
+        val due = to.deadline ?: project.deadline
         if (due != project.deadline) checkToCome(due)
-        val title = required(name, "Give the project a name.")
-        projects.update(project.copy(name = title, alias = alias.trim().ifEmpty { null }, deadline = due))
+        val title = required(to.name, "Give the project a name.")
+        projects.update(project.copy(name = title, alias = to.alias.trim().ifEmpty { null }, deadline = due))
+        to.members?.let { arrange(project, it) }
     }
 
     private fun checkToCome(date: LocalDate) {
@@ -112,13 +127,6 @@ class ProjectService(
         fillIn(track, project)
     }
 
-    /** For a track that has no Ableton project here yet. */
-    @Transactional
-    fun addNewTrack(
-        id: Long,
-        name: String,
-    ) = addTrack(id, trackService.create(required(name, "Pick a track, or give the new one a name.")))
-
     /** What a track takes from the project it joins, unless it already has its own. */
     private fun fillIn(
         track: Track,
@@ -130,26 +138,33 @@ class ProjectService(
         }
     }
 
-    @Transactional
-    fun removeTrack(
-        id: Long,
-        trackId: Long,
+    /** Makes the track list what it was edited to: who is on it, in which order, and who is in focus. */
+    private fun arrange(
+        project: Project,
+        wanted: List<Member>,
     ) {
-        unreleased(id)
-        if (trackService.get(trackId).projectId != id) return
-        tracks.place(trackId, null, 0)
-        tracks.focus(trackId, null)
+        val before = tracks.ofProject(project.id).map { it.id }
+        val kept = wanted.mapNotNull { it.trackId }
+        if (kept.size != kept.toSet().size) throw RuleBroken("A track is on the list twice.")
+        (before - kept.toSet()).forEach {
+            tracks.place(it, null, 0)
+            tracks.focus(it, null)
+        }
+        val ids = wanted.map { it.trackId ?: trackService.create(required(it.name, "Give the new track a name.")) }
+        (ids - before.toSet()).forEach { addTrack(project.id, it) }
+        ids.forEachIndexed { index, id -> tracks.place(id, project.id, index + 1) }
+        if (project.kind == ProjectKind.EP && project.active) setFocus(project, ids.filterIndexed { index, _ -> wanted[index].focused })
     }
 
-    @Transactional
-    fun reorder(
-        id: Long,
-        order: List<Long>,
+    /** First out, then in, so two tracks can change places without being one too many. */
+    private fun setFocus(
+        project: Project,
+        wanted: List<Long>,
     ) {
-        unreleased(id)
-        val members = tracks.ofProject(id).map { it.id }
-        if (order.toSet() != members.toSet() || order.size != members.size) throw RuleBroken("The track list changed. Reload the page.")
-        order.forEachIndexed { index, trackId -> tracks.place(trackId, id, index + 1) }
+        val (into, out) = tracks.ofProject(project.id).filter { !it.locked }.partition { it.id in wanted }
+        if (into.size > TrackService.MAX_FOCUS) throw RuleBroken("Only ${TrackService.MAX_FOCUS} tracks can be in focus.")
+        out.forEach { trackService.focus(it.id, false) }
+        into.forEach { trackService.focus(it.id, true) }
     }
 
     fun setOrderDone(

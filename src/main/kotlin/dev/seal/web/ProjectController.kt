@@ -4,6 +4,8 @@ import dev.seal.domain.NoteKind
 import dev.seal.domain.Project
 import dev.seal.domain.ProjectKind
 import dev.seal.service.CoverService
+import dev.seal.service.Description
+import dev.seal.service.Member
 import dev.seal.service.Plan
 import dev.seal.service.ProjectService
 import dev.seal.store.NoteStore
@@ -14,6 +16,7 @@ import jakarta.servlet.http.HttpServletRequest
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
+import org.springframework.util.MultiValueMap
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -99,42 +102,21 @@ class ProjectController(
         @RequestParam alias: String,
         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) deadline: LocalDate?,
         @RequestParam(required = false) file: MultipartFile?,
+        @RequestParam form: MultiValueMap<String, String>,
         request: HttpServletRequest,
     ): String {
-        service.describe(id, name, alias, deadline)
+        service.describe(id, Description(name, alias, deadline, members(form)))
         if (file != null && !file.isEmpty) covers.replace(id, file)
         return request.back("/projects/$id")
     }
 
-    @PostMapping("/{id}/tracks")
-    fun addTrack(
-        @PathVariable id: Long,
-        @RequestParam(required = false) trackId: Long?,
-        @RequestParam(defaultValue = "") name: String,
-        request: HttpServletRequest,
-    ): String {
-        if (trackId != null) service.addTrack(id, trackId) else service.addNewTrack(id, name)
-        return request.back("/projects/$id")
-    }
-
-    @PostMapping("/{id}/tracks/{trackId}/remove")
-    fun removeTrack(
-        @PathVariable id: Long,
-        @PathVariable trackId: Long,
-        request: HttpServletRequest,
-    ): String {
-        service.removeTrack(id, trackId)
-        return request.back("/projects/$id")
-    }
-
-    @PostMapping("/{id}/order")
-    fun reorder(
-        @PathVariable id: Long,
-        @RequestParam order: List<Long>,
-        request: HttpServletRequest,
-    ): String {
-        service.reorder(id, order)
-        return request.back("/projects/$id")
+    /** The track list as it was edited, one value of each field per track; null when the form had no list. */
+    private fun members(form: MultiValueMap<String, String>): List<Member>? {
+        if ("listed" !in form) return null
+        val ids = form["track"].orEmpty()
+        val names = form["title"].orEmpty()
+        val focused = form["focused"].orEmpty()
+        return ids.indices.map { Member(ids[it].toLongOrNull(), names.getOrElse(it) { "" }, focused.getOrNull(it) == "true") }
     }
 
     @PostMapping("/{id}/order-done")
@@ -154,16 +136,6 @@ class ProjectController(
         request: HttpServletRequest,
     ): String {
         service.setArtworkDone(id, done)
-        return request.back("/projects/$id")
-    }
-
-    @PostMapping("/{id}/cover-file")
-    fun coverFile(
-        @PathVariable id: Long,
-        @RequestParam file: MultipartFile,
-        request: HttpServletRequest,
-    ): String {
-        covers.replace(id, file)
         return request.back("/projects/$id")
     }
 

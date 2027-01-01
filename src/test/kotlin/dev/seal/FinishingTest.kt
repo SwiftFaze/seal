@@ -47,7 +47,7 @@ class FinishingTest : SealTest() {
     ): Long {
         assertNull(submit("/projects", "name" to name, "kind" to kind, "alias" to "Side A", "deadline" to "2027-03-31"))
         val id = projectStore.all().first().id
-        members.forEach { assertNull(submit("/projects/$id/tracks", "trackId" to it)) }
+        members.forEach { assertNull(submit("/tracks/$it/project", "projectId" to id)) }
         return id
     }
 
@@ -118,7 +118,7 @@ class FinishingTest : SealTest() {
         assertContains(assertNotNull(submit("/projects", "name" to "Second", "kind" to "EP", "alias" to "")), "already working on First")
         val track = newTrack("Song")
         val single = newProject("Song", "SINGLE", track)
-        assertEquals("A single is one track.", submit("/projects/$single/tracks", "trackId" to newTrack("Other")))
+        assertEquals("A single is one track.", submit("/tracks/${newTrack("Other")}/project", "projectId" to single))
         assertEquals("A single closes when you release it.", submit("/tracks/$track/lock"))
         submit("/projects/$ep/park", "parked" to true)
         newProject("Second")
@@ -160,15 +160,44 @@ class FinishingTest : SealTest() {
     fun `tracks can be reordered, taken off, and outlive their project`() {
         val ids = listOf("One", "Two", "Three").map(::newTrack)
         val ep = newProject("Record", "EP", *ids.toLongArray())
-        assertNull(submit("/projects/$ep/order", "order" to ids.reversed().joinToString(",")))
+        assertNull(edit(ep, *ids.reversed().map { "$it" to "" }.toTypedArray()))
         assertEquals(ids.reversed(), tracks.ofProject(ep).map { it.id })
-        assertNotNull(submit("/projects/$ep/order", "order" to "${ids[0]},${ids[0]},${ids[1]}"))
-        submit("/projects/$ep/tracks/${ids[0]}/remove")
-        assertEquals(2, tracks.ofProject(ep).size)
+        assertContains(assertNotNull(edit(ep, "${ids[0]}" to "", "${ids[0]}" to "")), "twice")
+        assertNull(edit(ep, "${ids[2]}" to "", "" to "New, and loud", "${ids[1]}" to ""))
+        assertEquals(listOf("Three", "New, and loud", "Two"), tracks.ofProject(ep).map { it.name })
+        // Without a list in the form, the tracks stay.
         submit("/projects/$ep/describe", "name" to "Renamed", "alias" to "", "deadline" to "2027-05-01")
         assertContains(page("/"), "Renamed")
         submit("/projects/$ep/delete")
-        assertEquals(3, tracks.all().count { it.projectId == null })
+        assertEquals(4, tracks.all().count { it.projectId == null })
+    }
+
+    /** Saves a project's Edit window with these tracks, each an id or else a new name; those in [focused] are in focus. */
+    private fun edit(
+        project: Long,
+        vararg members: Pair<String, String>,
+        focused: Set<String> = emptySet(),
+    ): String? {
+        val rows = members.flatMap { (id, name) -> listOf("track" to id, "title" to name, "focused" to (id in focused)) }
+        val fields = listOf("name" to "Record", "alias" to "", "deadline" to "2027-05-01", "listed" to true)
+        return submit("/projects/$project/describe", *(fields + rows).toTypedArray())
+    }
+
+    @Test
+    fun `focus is part of editing a project, and a refused edit changes nothing`() {
+        val ids = listOf("One", "Two", "Three").map { "${newTrack(it)}" }
+        val ep = newProject("Record", "EP", *ids.map { it.toLong() }.toLongArray())
+        val rows = ids.map { it to "" }.toTypedArray()
+        val inFocus = { tracks.ofProject(ep).filter { it.focused }.map { it.name } }
+        assertNull(edit(ep, *rows, focused = setOf(ids[0], ids[1])))
+        assertNull(edit(ep, *rows, focused = setOf(ids[1], ids[2])))
+        assertEquals(listOf("Two", "Three"), inFocus())
+        assertContains(assertNotNull(edit(ep, *rows.reversedArray(), "" to "Fourth", focused = ids.toSet())), "Only 2 tracks")
+        assertEquals(listOf("One", "Two", "Three"), tracks.ofProject(ep).map { it.name })
+        assertEquals(listOf("Two", "Three"), inFocus())
+        assertFalse(tracks.all().any { it.name == "Fourth" })
+        assertNull(edit(ep, rows[0], rows[1]))
+        assertFalse(assertNotNull(tracks.find(ids[2].toLong())).focused)
     }
 
     @Test
@@ -218,8 +247,9 @@ class FinishingTest : SealTest() {
         assertNull(submit("/projects", "name" to "Song", "kind" to "SINGLE", "trackId" to track))
         assertEquals(projectStore.all().single().id, tracks.find(track)?.projectId)
         val ep = newProject("Record")
-        assertNull(submit("/projects/$ep/tracks", "name" to "Brand new"))
-        assertContains(assertNotNull(submit("/projects/$ep/tracks", "name" to " ")), "Pick a track")
+        assertNull(edit(ep, "" to "Brand new"))
+        assertContains(assertNotNull(edit(ep, "" to " ")), "Give the new track a name")
+        assertNull(edit(ep, "${tracks.ofProject(ep).single().id}" to ""))
         assertEquals(listOf("Brand new"), tracks.ofProject(ep).map { it.name })
         assertContains(page("/projects/$ep"), "Brand new")
         listOf("Record", "Song", "No to-dos.").forEach { assertContains(page("/"), it) }
@@ -236,7 +266,7 @@ class FinishingTest : SealTest() {
         submit("/tracks/$other/notes", "kind" to "NOTE", "body" to "Just a thought")
         val listed = { Regex("To-do of (\\d+)</span>").findAll(page("/")).map { it.groupValues[1].toLong() }.toList() }
         assertEquals(listOf(focused, solo, other), listed())
-        val controls = listOf("Edit tracks", "Add track", "Put in focus", "Track order settled", "new-project")
+        val controls = listOf("edit-project", "add-track", "Put in focus", "Track order settled", "new-project")
         controls.forEach { assertFalse(page("/").contains(it), it) }
         controls.dropLast(1).forEach { assertContains(page("/projects/$ep"), it) }
         assertFalse(page("/").contains("Just a thought"))
