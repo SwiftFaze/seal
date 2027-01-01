@@ -546,7 +546,6 @@
     if (over !== view.hover) { view.hover = over; drawing.draw(); }
   });
 
-  // The vault's search also finds tracks that are on a project.
   var sought = '';            // kept while the vault is sorted another way
 
   document.addEventListener('input', function (event) {
@@ -563,8 +562,8 @@
         row.hidden = row.dataset.name.toLowerCase().indexOf(words) < 0;
         if (!row.hidden) found++;
       });
-      group.hidden = !found || (group.dataset.found === 'searching' && !words);
-      if (!group.hidden) total += found;
+      group.hidden = !found;
+      total += found;
     });
     $('none').hidden = total > 0;
     drawing.draw();

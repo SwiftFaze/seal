@@ -253,7 +253,8 @@ main { max-width: 1500px; margin: auto; padding: 20px 24px 110px; }
 .box .rows { padding: 18px 16px 6px; }
 .vr { display: grid; grid-template-columns: 170px minmax(0, 1fr) 150px 38px auto; align-items: center; gap: 8px 20px; min-height: 66px; border-top: 1px solid var(--line); }
 .vr canvas { height: 44px; }
-.vr.pick .name { white-space: nowrap; }
+.what { min-width: 0; }
+.what .name { display: block; white-space: nowrap; }
 .vr .name { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; text-decoration: none; }
 .vr a.name:hover { text-decoration: underline; text-underline-offset: 4px; }
 .vr.pick { grid-template-columns: 170px minmax(0, 1fr) 150px 48px; cursor: pointer; }

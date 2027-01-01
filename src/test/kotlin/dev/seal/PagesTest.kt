@@ -137,6 +137,11 @@ class PagesTest : SealTest() {
         scan.scan()
         assertEquals(listOf("Old", "Young", "mystery.wav"), names("/tracks?sort=CREATED"))
         val stray = versions.unsorted().single().id
+        // Being on a project changes nothing about where it is listed.
+        submit("/projects", "name" to "Record", "kind" to "EP", "alias" to "")
+        submit("/tracks/${trackId("Old")}/project", "projectId" to jdbc.sql("SELECT id FROM projects").query(Long::class.java).single())
+        assertEquals(listOf("Old", "Young", "mystery.wav"), names("/tracks"))
+        assertContains(page("/tracks"), "Record, 0%")
         assertContains(page("/tracks"), "No project")
         assertContains(page("/tracks"), "/unsorted#export-$stray")
         assertContains(page("/unsorted"), "id=\"export-$stray\"")

@@ -29,7 +29,8 @@ data class VaultRow(
     val words: String,
     val href: String,
     val wave: Wave?,
-    val line: String,
+    /** The project it is on, or that it is closed. */
+    val label: String?,
     /** What it is sorted by: a date of its Ableton project, or without one, of its export. */
     val at: LocalDateTime?,
 )
@@ -42,7 +43,6 @@ class VaultController(
     private val trackService: TrackService,
     private val projects: ProjectService,
     private val views: Views,
-    private val format: Format,
 ) {
     @GetMapping("/tracks")
     fun page(
@@ -50,14 +50,12 @@ class VaultController(
         model: Model,
     ): String {
         val dates = ages.ofTracks().mapValues { sort.of(it.value) }
-        val (placed, free) = tracks.all().partition { it.projectId != null }
-        val (inLive, loose) = free.partition { it.id in dates }
+        val (inLive, loose) = tracks.all().partition { it.id in dates || it.projectId != null }
         val newestFirst = compareByDescending<VaultRow> { it.at }
         model.addAttribute("sort", sort)
         model.addAttribute("sorts", VaultOrder.entries)
         model.addAttribute("vault", inLive.map { row(it, dates[it.id]) }.sortedWith(newestFirst))
         model.addAttribute("loose", (loose.map { row(it, null) } + versions.unsorted().map(::row)).sortedWith(newestFirst))
-        model.addAttribute("placed", placed.map { row(it, dates[it.id]) }.sortedWith(newestFirst))
         return "tracks"
     }
 
@@ -67,18 +65,18 @@ class VaultController(
     ): VaultRow {
         val view = views.track(track, trackService.kindOf(track))
         val at = date ?: view.latest?.exportedAt
-        val line =
+        val label =
             when {
                 track.projectId != null -> "${projects.get(track.projectId).name}, ${view.percent}%"
-                track.locked -> "closed"
-                else -> at?.let(format::ago).orEmpty()
+                track.locked -> "Closed"
+                else -> null
             }
         return VaultRow(
             name = track.name,
             words = listOfNotNull(track.name, track.alias).joinToString(" "),
             href = "/tracks/${track.id}",
             wave = view.wave,
-            line = line,
+            label = label,
             at = at,
         )
     }
@@ -89,7 +87,7 @@ class VaultController(
             words = export.fileName,
             href = "/unsorted#export-${export.id}",
             wave = views.wave(null, export),
-            line = format.ago(export.exportedAt),
+            label = null,
             at = export.exportedAt,
         )
 }

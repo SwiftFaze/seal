@@ -13,9 +13,6 @@
   <section class="rows" data-found th:if="${!#lists.isEmpty(loose)}"><h2>No project</h2>
     <th:block th:each="row : ${loose}"><th:block th:replace="~{::row(${row})}"></th:block></th:block>
   </section>
-  <section class="rows" data-found="searching" hidden th:if="${!#lists.isEmpty(placed)}"><h2>On a project</h2>
-    <th:block th:each="row : ${placed}"><th:block th:replace="~{::row(${row})}"></th:block></th:block>
-  </section>
   <p class="dim" id="none" th:hidden="${!#lists.isEmpty(vault) or !#lists.isEmpty(loose)}">No tracks.</p>
   <dialog id="new-track" aria-labelledby="new-track-title">
     <form method="post" action="/tracks">
@@ -27,9 +24,9 @@
   </dialog>
 </th:block>
 <div class="vr pick" th:fragment="row(row)" th:attr="data-name=${row.words}">
-  <a class="name" th:href="${row.href}" th:title="${row.name}" th:text="${row.name}">AB12</a>
+  <div class="what"><a class="name" th:href="${row.href}" th:title="${row.name}" th:text="${row.name}">AB12</a><p class="dim" th:if="${row.label}" th:text="${row.label}">EP, 54%</p></div>
   <canvas th:replace="~{parts :: wave(${row.wave})}"></canvas>
-  <span class="m"><th:block th:text="${row.wave != null ? @fmt.length(row.wave.seconds) : 'no export'}"></th:block><br><th:block th:text="${row.line}"></th:block></span>
+  <span class="m"><th:block th:text="${row.wave != null ? @fmt.length(row.wave.seconds) : 'no export'}"></th:block><br><th:block th:text="${row.at != null ? @fmt.ago(row.at) : ''}"></th:block></span>
   <th:block th:if="${row.wave}"><button th:replace="~{parts :: play(${row.wave.versionId}, ${row.name})}"></button></th:block><span class="noplay" th:unless="${row.wave}"></span>
 </div>
 </body>
