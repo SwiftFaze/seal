@@ -15,7 +15,8 @@ spring:
   task:
     scheduling:
       pool:
-        size: 1
+        # One for the rounds, one for the clock that must not wait for them.
+        size: 2
   servlet:
     multipart:
       max-file-size: 600MB

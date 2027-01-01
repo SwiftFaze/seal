@@ -1,9 +1,11 @@
 package dev.seal
 
+import dev.seal.domain.InFront
 import dev.seal.domain.Nudge
 import dev.seal.domain.wav
 import dev.seal.service.Notifier
 import dev.seal.service.ScanService
+import dev.seal.service.Screen
 import dev.seal.service.SettingsService
 import dev.seal.store.TrackStore
 import org.junit.jupiter.api.BeforeEach
@@ -48,6 +50,12 @@ class TestClock : Clock() {
     }
 }
 
+class FakeScreen : Screen {
+    var front: InFront? = null
+
+    override fun inFront() = front
+}
+
 class Heard : Notifier {
     val nudges = mutableListOf<Nudge>()
 
@@ -63,6 +71,10 @@ class TestBeans {
     @Bean
     @Primary
     fun heard() = Heard()
+
+    @Bean
+    @Primary
+    fun fakeScreen() = FakeScreen()
 }
 
 /** The whole app on a scratch database and scratch music folders, driven through its pages. */
@@ -78,6 +90,9 @@ abstract class SealTest {
 
     @Autowired
     lateinit var heard: Heard
+
+    @Autowired
+    lateinit var screen: FakeScreen
 
     @Autowired
     lateinit var settings: SettingsService
@@ -102,6 +117,7 @@ abstract class SealTest {
         TABLES.forEach { jdbc.sql("DELETE FROM $it").update() }
         clock.time = TestClock.START
         heard.nudges.clear()
+        screen.front = null
         home = Files.createTempDirectory(ROOT, "music")
         listOf(projects, exports).forEach { it.createDirectories() }
         settings.choose(projects.toString(), exports.toString(), library.toString(), LocalDate.parse("2026-01-01"))
@@ -158,7 +174,18 @@ abstract class SealTest {
     companion object {
         private val ROOT: Path = Files.createTempDirectory("seal-test").also { it.toFile().deleteOnExit() }
         private val TABLES =
-            listOf("nudges", "commitments", "notes", "versions", "board_items", "track_folders", "tracks", "projects", "settings")
+            listOf(
+                "nudges",
+                "live_time",
+                "commitments",
+                "notes",
+                "versions",
+                "board_items",
+                "track_folders",
+                "tracks",
+                "projects",
+                "settings",
+            )
 
         @JvmStatic
         @DynamicPropertySource

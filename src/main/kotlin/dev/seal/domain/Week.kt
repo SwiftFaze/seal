@@ -8,6 +8,8 @@ import java.time.temporal.TemporalAdjusters
 object Week {
     fun nextCheckIn(today: LocalDate): LocalDate = today.with(TemporalAdjusters.next(DayOfWeek.SUNDAY))
 
+    fun start(day: LocalDate): LocalDate = day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+
     fun isDue(
         commitment: Commitment,
         today: LocalDate,

@@ -5,6 +5,7 @@ import dev.seal.domain.NoteKind
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 @Repository
@@ -28,9 +29,13 @@ class NoteStore(
     fun ofTrack(trackId: Long): List<Note> =
         jdbc.list("SELECT * FROM notes WHERE track_id = ? ORDER BY at_seconds IS NULL, at_seconds, id", trackId, row = ::note)
 
-    fun countDoneSince(since: LocalDateTime): Int =
+    /** From [from] up to, but not on, [until]. */
+    fun countDoneBetween(
+        from: LocalDate,
+        until: LocalDate,
+    ): Int =
         jdbc
-            .with("SELECT COUNT(*) FROM notes WHERE kind IN ('TODO', 'FIX') AND done_at >= ?", since)
+            .with("SELECT COUNT(*) FROM notes WHERE kind IN ('TODO', 'FIX') AND done_at >= ? AND done_at < ?", from, until)
             .query(Int::class.java)
             .single()
 

@@ -20,6 +20,7 @@
     <a class="logo" href="/"><i></i>Seal</a>
     <nav aria-label="Pages" th:if="${bar == null or bar.ready}">
       <a href="/" th:attr="aria-current=${here == 'now'} ? 'page'">Now</a>
+      <a href="/year" th:attr="aria-current=${here == 'year'} ? 'page'">Year</a>
       <a href="/projects" th:attr="aria-current=${here == 'projects'} ? 'page'">Projects</a>
       <a href="/tracks" th:attr="aria-current=${here == 'vault'} ? 'page'">Vault</a>
       <a href="/unsorted" th:attr="aria-current=${here == 'unsorted'} ? 'page'">Unsorted<span class="count" th:if="${bar != null and bar.unsorted > 0}" th:text="${bar.unsorted}">3</span></a>

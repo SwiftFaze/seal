@@ -1,7 +1,6 @@
 package dev.seal.web
 
 import dev.seal.domain.Outcome
-import dev.seal.domain.ProjectKind
 import dev.seal.domain.RuleBroken
 import dev.seal.service.CheckInService
 import dev.seal.service.NudgeService
@@ -34,16 +33,17 @@ class DashboardController(
     private val board: Board,
 ) {
     @GetMapping("/")
-    fun dashboard(model: Model): String {
+    fun dashboard(
+        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) week: LocalDate?,
+        model: Model,
+    ): String {
         if (settings.folders() == null) return "redirect:/settings"
         val active = projects.active().map(views::project).sortedBy { it.project.kind }
         val todos = board.todos(active)
         model.addAttribute("runs", active.map(board::run))
-        model.addAttribute("ep", active.firstOrNull { it.project.kind == ProjectKind.EP })
         model.addAttribute("todos", todos)
         model.addAttribute("open", todos.sumOf { of -> of.notes.count { !it.done } })
-        model.addAttribute("figures", board.figures())
-        model.addAttribute("days", board.daysWorked())
+        model.addAttribute("week", board.week(week))
         model.addAttribute("reopened", nudges.situation().reopened)
         model.addAttribute("problems", scan.last?.problems.orEmpty())
         addCheckIn(model, active)
@@ -60,7 +60,6 @@ class DashboardController(
         model.addAttribute("due", checkIn.due() != null)
         model.addAttribute("evidence", open?.let(checkIn::evidence))
         model.addAttribute("answered", checkIn.justAnswered())
-        model.addAttribute("history", checkIn.answered().take(HISTORY))
     }
 
     @PostMapping("/commitments")
@@ -87,10 +86,6 @@ class DashboardController(
     ): String {
         checkIn.undo(id)
         return "redirect:/"
-    }
-
-    private companion object {
-        const val HISTORY = 4
     }
 }
 

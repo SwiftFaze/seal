@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${view.track.name}, ${project == null ? 'vault' : (project.active ? 'now' : 'projects')}, ~{::content})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${view.track.name}, ${project == null ? 'vault' : 'projects'}, ~{::content})}">
 <body>
 <th:block th:fragment="content" th:with="t=${view.track},ep=${project != null and project.kind.name() == 'EP'},out=${project != null and project.releasedAt != null},timed=${!#lists.isEmpty(view.track.sections) and view.track.sections[0].startsAt != null}">
   <div class="top">
     <div><h1><th:block th:text="${t.name}">AB12</th:block> <th:block th:replace="~{parts :: tag(${view})}"></th:block></h1>
-      <p class="dim"><a th:if="${project}" th:href="@{/projects/{id}(id=${project.id})}" th:text="${ep ? 'Track ' + number + ' of ' + project.name : project.name + ', ' + #strings.toLowerCase(project.kind.label)}"></a><th:block th:if="${project == null}">In the vault</th:block><th:block th:text="${(t.alias != null ? ', ' + t.alias : '') + (t.lastSavedAt != null ? ', saved ' + @fmt.ago(t.lastSavedAt) : '')}"></th:block></p></div>
+      <p class="dim"><a th:if="${project}" th:href="@{/projects/{id}(id=${project.id})}" th:text="${ep ? 'Track ' + number + ' of ' + project.name : project.name + ', ' + #strings.toLowerCase(project.kind.label)}"></a><th:block th:if="${project == null}">In the vault</th:block><th:block th:text="${(t.alias != null ? ', ' + t.alias : '') + (t.lastSavedAt != null ? ', saved ' + @fmt.ago(t.lastSavedAt) : '') + (inLive >= 60 ? ', ' + @fmt.duration(inLive) + ' in Live' : '')}"></th:block></p></div>
     <div class="num end" th:text="${view.percent + '%'}">54%</div>
     <th:block th:if="${shown}"><th:block th:replace="~{parts :: play(${shown.id}, ${t.name})}"></th:block></th:block>
     <form class="plain" th:if="${ep and project.active and !t.locked}" method="post" th:action="@{/tracks/{id}/focus(id=${t.id})}"><input type="hidden" name="on" th:value="${!t.focused}"><button th:text="${t.focused ? 'Take out of focus' : 'Put in focus'}">Put in focus</button></form>
@@ -14,8 +14,8 @@
 
   <div class="ringpage">
     <div class="side">
-      <section>
-        <h2>To do</h2>
+      <section data-list="todos">
+        <div class="hd"><h2>To do</h2><th:block th:if="${!#lists.isEmpty(todos)}"><button th:replace="~{parts :: edit('todos', 'Edit')}"></button></th:block></div>
         <ul><th:block th:each="n : ${todos}"><th:block th:replace="~{parts :: note(${n}, ${!t.locked}, true)}"></th:block></th:block></ul>
         <p class="dim" th:if="${#lists.isEmpty(todos)}">No to-dos.</p>
         <form id="note" th:if="${!t.locked}" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
@@ -24,13 +24,13 @@
           <div class="row"><button class="link end" name="kind" value="NOTE">Keep as note</button></div>
         </form>
       </section>
-      <section th:if="${!t.locked or !#lists.isEmpty(fixes)}">
-        <h2>Polish list <span class="m" th:text="${#lists.size(fixes) + ' of ' + maxFixes}"></span></h2>
+      <section data-list="fixes" th:if="${!t.locked or !#lists.isEmpty(fixes)}">
+        <div class="hd"><h2>Polish list <span class="m" th:text="${#lists.size(fixes) + ' of ' + maxFixes}"></span></h2><th:block th:if="${!#lists.isEmpty(fixes)}"><button th:replace="~{parts :: edit('fixes', 'Edit')}"></button></th:block></div>
         <ul><th:block th:each="n : ${fixes}"><th:block th:replace="~{parts :: note(${n}, ${!t.locked}, true)}"></th:block></th:block></ul>
         <form class="line" th:if="${!t.locked and #lists.size(fixes) < maxFixes}" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}"><input type="hidden" name="kind" value="FIX"><input name="body" required maxlength="200" aria-label="Fix" th:placeholder="${'Fix ' + (#lists.size(fixes) + 1) + ' of ' + maxFixes}"><button>Add</button></form>
       </section>
-      <section th:if="${!#lists.isEmpty(plain)}">
-        <h2>Notes</h2>
+      <section data-list="notes" th:if="${!#lists.isEmpty(plain)}">
+        <div class="hd"><h2>Notes</h2><th:block><button th:replace="~{parts :: edit('notes', 'Edit')}"></button></th:block></div>
         <ul><th:block th:each="n : ${plain}"><th:block th:replace="~{parts :: note(${n}, false, true)}"></th:block></th:block></ul>
       </section>
     </div>
@@ -56,8 +56,8 @@
     </section>
 
     <div class="side">
-      <section>
-        <h2>Stages</h2>
+      <section data-list="sections">
+        <div class="hd"><h2>Stages</h2><th:block th:if="${!t.locked}"><button th:replace="~{parts :: edit('sections', 'Edit sections')}"></button></th:block></div>
         <th:block th:each="cell : ${view.cells}">
           <form class="plain" method="post" th:action="@{/tracks/{id}/stage(id=${t.id})}">
             <input type="hidden" name="stage" th:value="${cell.stage}"><input type="hidden" name="done" th:value="${!cell.done}">
@@ -87,10 +87,9 @@
     </div>
   </div>
 
-  <div class="row gap"><button type="button" data-edit><span class="v" th:text="${t.locked ? 'Edit notes and versions' : 'Edit to-dos, sections and versions'}">Edit</span><span class="e">Done</span></button></div>
   <div class="foot">
-    <section>
-      <h2>Versions</h2>
+    <section data-list="versions">
+      <div class="hd"><h2>Versions</h2><th:block th:if="${!#lists.isEmpty(versions)}"><button th:replace="~{parts :: edit('versions', 'Edit')}"></button></th:block></div>
       <ul>
         <li class="todo" th:each="v, i : ${versions}">
           <a class="say-what" th:classappend="${v.id == shown.id} ? 'nm' : 'dim'" th:attr="aria-current=${v.id == shown.id ? 'true' : null}" th:href="@{/tracks/{id}(id=${t.id},version=${v.id})}" th:text="${v.fileName}">AB12.wav</a>
@@ -103,14 +102,14 @@
       <p class="dim under-list" th:if="${shown != null and view.stale and !t.locked}">Saved since the last export</p>
       <div class="row" th:if="${shown}"><button type="button" data-open="new-wav">Add a WAV</button></div>
     </section>
-    <section>
-      <h2>After release</h2>
+    <section data-list="later">
+      <div class="hd"><h2>After release</h2><th:block th:if="${!#lists.isEmpty(later)}"><button th:replace="~{parts :: edit('later', 'Edit')}"></button></th:block></div>
       <ul><th:block th:each="n : ${later}"><th:block th:replace="~{parts :: note(${n}, false, true)}"></th:block></th:block></ul>
       <form class="line" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}"><input type="hidden" name="kind" value="AFTER_RELEASE"><input name="body" required maxlength="500" aria-label="Idea for later" placeholder="Idea"><button>Keep</button></form>
     </section>
     <section>
       <h2>History</h2>
-      <p class="dim" th:with="worked=${#lists.size(days.?[#this])}" th:text="${@fmt.count(worked, 'day') + ' in the last two months'}"></p>
+      <p class="dim" th:with="worked=${#lists.size(days.?[#this])}" th:text="${(inLive >= 60 ? @fmt.duration(inLive) + ' in Live, ' : '') + @fmt.count(worked, 'day') + ' in the last two months'}"></p>
       <div class="wk" role="img" aria-label="Days worked on, oldest first"><i th:each="d : ${days}" th:classappend="${d} ? 'w'"></i></div>
       <div class="row m ends"><span>two months ago</span><span class="end">today</span></div>
       <ul th:if="${!#lists.isEmpty(events)}">

@@ -4,6 +4,7 @@ import dev.seal.domain.Version
 import org.springframework.jdbc.core.simple.JdbcClient
 import org.springframework.stereotype.Repository
 import java.sql.ResultSet
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 /** An exported file as it was found on disk; the same path with another date or size is another version. */
@@ -97,6 +98,16 @@ class VersionStore(
     fun dismiss(id: Long) {
         jdbc.run("UPDATE versions SET dismissed = 1 WHERE id = ?", id)
     }
+
+    /** From [from] up to, but not on, [until]. */
+    fun countBetween(
+        from: LocalDate,
+        until: LocalDate,
+    ): Int =
+        jdbc
+            .with("SELECT COUNT(*) FROM versions WHERE exported_at >= ? AND exported_at < ?", from, until)
+            .query(Int::class.java)
+            .single()
 
     fun countSince(
         since: LocalDateTime,

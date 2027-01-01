@@ -196,6 +196,17 @@ main { max-width: 1500px; margin: auto; padding: 20px 24px 110px; }
 .figures > div + div { border-left: 1px solid var(--line); }
 .figures small { font-size: 20px; color: var(--dim); letter-spacing: 0; }
 .figures p { padding-top: 6px; }
+.period { display: flex; align-items: center; gap: 8px; padding-bottom: 16px; }
+.period h1, .period h2 { margin-right: 6px; font-size: 24px; line-height: 1.1; }
+.step { width: 38px; min-height: 34px; padding: 0; display: inline-grid; place-items: center; }
+.step svg { fill: currentColor; stroke: none; }
+.bars { display: flex; align-items: flex-end; gap: 8px; height: 130px; border-bottom: 1px solid var(--strong); }
+.bars div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 5px; height: 100%; }
+.bars .m { white-space: nowrap; }
+.bars i { flex: none; width: 100%; min-height: 1px; background: var(--ink); }
+.bars .today i { background: var(--drawn-red); }
+.under { display: flex; gap: 8px; padding-top: 5px; }
+.under span { flex: 1; text-align: center; }
 .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); align-items: start; gap: 32px; }
 .todos { padding: 18px 20px 8px; background: var(--sunk); }
 .todos > h2, .todos > p, .todos > .gap { padding-bottom: 14px; }
@@ -211,6 +222,28 @@ main { max-width: 1500px; margin: auto; padding: 20px 24px 110px; }
 .going .num { margin-left: auto; font-size: 32px; }
 .run { height: 120px; margin-top: 10px; }
 .board .ends { display: flex; justify-content: space-between; padding-top: 4px; }
+
+/* ---- Year ------------------------------------------------------------------------------- */
+
+.year { display: grid; gap: 36px; }
+.year h2 { padding-bottom: 10px; }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
+.heat, .months { display: grid; grid-template-columns: repeat(var(--weeks), minmax(0, 1fr)); gap: 3px; }
+.heat { grid-template-rows: repeat(7, auto); grid-auto-flow: column; }
+.heat i { aspect-ratio: 1; background: var(--line); }
+.heat .off { background: none; }
+.heat .later { opacity: 0.4; }
+.heat .a { background: color-mix(in srgb, var(--ink) 38%, var(--ground)); }
+.heat .b { background: color-mix(in srgb, var(--ink) 68%, var(--ground)); }
+.heat .c { background: var(--ink); }
+.months { padding-top: 6px; }
+.months span { grid-row: 1; width: max-content; }
+.most li { display: grid; grid-template-columns: 130px minmax(0, 1fr) 70px; align-items: center; gap: 14px; min-height: 36px; border-top: 1px solid var(--line); }
+.most li:first-child { border: 0; }
+.most a { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; }
+.most a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.most b { height: 7px; background: var(--ink); }
+.most .m { text-align: right; white-space: nowrap; }
 
 .cover { width: 304px; height: 304px; flex: none; border: 1px solid var(--line); background: var(--sunk); object-fit: cover; }
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 24px 20px; margin-top: 12px; }
@@ -300,6 +333,8 @@ main { max-width: 1500px; margin: auto; padding: 20px 24px 110px; }
 .pi p { max-width: 60ch; }
 .tracks-head { padding: 26px 0 12px; }
 
+.hd { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+
 /* ---- One track -------------------------------------------------------------------------- */
 
 .ringpage { display: grid; grid-template-columns: 270px minmax(0, 1fr) 270px; gap: 28px; }
@@ -370,7 +405,7 @@ dialog .row { padding-top: 6px; }
 .dx { margin-top: 14px; border-top: 1px solid var(--line); }
 form.dx:not(.row) { padding-top: 14px; }
 /* Editing brings out the controls marked "e" and puts away the ones marked "v". */
-body:not(.editing) .e, body.editing .v { display: none !important; }
+.e:not(.editing *), .editing .v { display: none !important; }
 
 /* ---- Narrow ----------------------------------------------------------------------------- */
 
@@ -382,7 +417,7 @@ body:not(.editing) .e, body.editing .v { display: none !important; }
 @media (max-width: 980px) {
   main, .bar, .deck { padding-inline: 16px; }
   .foot .wide { grid-column: auto; }
-  .box, .ringpage, .foot, .board { grid-template-columns: minmax(0, 1fr); }
+  .box, .ringpage, .foot, .board, .two { grid-template-columns: minmax(0, 1fr); }
   .docks { border-left: 0; border-top: 1px solid var(--line); }
   .ringpage .rp { order: -1; }
   #ring { height: 440px; }
@@ -392,6 +427,11 @@ body:not(.editing) .e, body.editing .v { display: none !important; }
 }
 
 @media (max-width: 640px) {
+  .heat, .months { column-gap: 1px; }
+  .heat { row-gap: 1px; }
+  .months, .bars .m, .under { font-size: 10px; }
+  .bars, .under { gap: 4px; }
+  .most li { grid-template-columns: 96px minmax(0, 1fr) 62px; }
   .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .figures > div:nth-child(3) { border-left: 0; }
   .figures > div:nth-child(n + 3) { border-top: 1px solid var(--line); }

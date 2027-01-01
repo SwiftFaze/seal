@@ -3,6 +3,7 @@ package dev.seal.web
 import dev.seal.domain.Note
 import dev.seal.domain.NoteKind
 import dev.seal.domain.Stage
+import dev.seal.service.Diary
 import dev.seal.service.Moment
 import dev.seal.service.NoteService
 import dev.seal.service.ProjectService
@@ -29,6 +30,7 @@ class TrackController(
     private val versions: VersionStore,
     private val notes: NoteStore,
     private val projects: ProjectService,
+    private val diary: Diary,
     private val views: Views,
 ) {
     @PostMapping
@@ -55,6 +57,7 @@ class TrackController(
         model.addAttribute("events", tracks.events(id))
         model.addAttribute("others", tracks.all().filter { it.id != id })
         model.addAttribute("openProjects", projects.active().map { it.project })
+        model.addAttribute("inLive", diary.secondsOn(id))
         model.addAttribute("days", views.lastDays(tracks.sessionDays(id)))
         addNotes(model, id)
         return "track"

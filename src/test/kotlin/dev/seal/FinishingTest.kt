@@ -244,7 +244,7 @@ class FinishingTest : SealTest() {
         // A to-do ticked today stays, so a wrong tick can be taken back; tomorrow it is gone.
         val note = notes.ofTrack(solo).single().id
         submit("/tracks/$solo/notes/$note/done", "done" to true)
-        assertContains(page("/"), "to-do done, last 7 days")
+        assertContains(page("/"), "to-do done")
         assertEquals(listOf(focused, solo, other), listed())
         clock.time = clock.time.plusDays(1)
         assertEquals(listOf(focused, other), listed())

@@ -60,12 +60,11 @@
     </form>
   </th:block>
 
-  <div class="figures" th:classappend="${ep == null} ? 'three'">
-    <div><div class="num"><th:block th:text="${figures.daysWorked}">4</th:block> <small>of 7</small></div><p class="dim">days worked, last 7 days</p></div>
-    <div><div class="num" th:text="${figures.todosDone}">6</div><p class="dim" th:text="${(figures.todosDone == 1 ? 'to-do' : 'to-dos') + ' done, last 7 days'}">to-dos done</p></div>
-    <div><div class="num" th:text="${figures.exports}">5</div><p class="dim" th:text="${(figures.exports == 1 ? 'export' : 'exports') + ', last 30 days'}">exports</p></div>
-    <div th:if="${ep != null}"><div class="num"><th:block th:text="${ep.closed}">1</th:block> <small th:text="${'of ' + ep.tracks.size()}">of 5</small></div><p class="dim">EP tracks closed</p></div>
+  <div class="period"><h2 th:text="${week.title}">This week</h2>
+    <th:block th:replace="~{parts :: step(${week.before != null ? '/?week=' + week.before.toString() : null}, 'Week before', false)}"></th:block>
+    <th:block th:replace="~{parts :: step(${week.after != null ? '/?week=' + week.after.toString() : null}, 'Week after', true)}"></th:block>
   </div>
+  <div th:replace="~{parts :: figures(${week.figures})}"></div>
 
   <div class="board">
     <section class="todos br">
@@ -87,17 +86,13 @@
       </th:block>
     </section>
     <div class="going">
+      <section th:if="${!#lists.isEmpty(week.bars)}"><h2>Time in Live</h2><th:block th:replace="~{parts :: bars(${week.bars})}"></th:block></section>
       <section th:each="r : ${runs}" th:with="p=${r.view}">
         <div class="head"><a th:href="@{/projects/{id}(id=${p.project.id})}" th:text="${p.project.name}">EP</a><span class="tag" th:if="${p.project.kind.name() == 'SINGLE'}">Single</span><span class="num" th:text="${p.percent + '%'}">46%</span></div>
         <p class="dim"><b class="late" th:if="${p.standing.pace.behind}">Behind.</b> <th:block th:text="${p.heading}"></th:block></p>
         <canvas class="run" data-draw="run" role="img" th:attr="aria-label=${p.percent + '%, planned ' + p.standing.pace.planned + '%'},data-points=${r.points},data-today=${r.today},data-due=${r.due},data-days=${r.days},data-planned=${p.standing.pace.planned}"></canvas>
-        <div class="ends m"><span th:text="${@fmt.day(r.from)}">2 Nov</span><span th:text="${@fmt.day(r.until)}">28 Feb</span></div>
+        <div class="ends m"><span th:text="${@fmt.day(r.from)}">2 Nov</span><span th:if="${p.project.kind.name() == 'EP'}" th:text="${p.closed + ' of ' + @fmt.count(p.tracks.size(), 'track') + ' closed'}">1 of 5 tracks closed</span><span th:text="${@fmt.day(r.until)}">28 Feb</span></div>
       </section>
-      <section><h2>Days worked</h2>
-        <div class="wk" role="img" aria-label="Days worked, oldest first"><i th:each="d : ${days}" th:classappend="${d} ? 'w'"></i></div>
-        <div class="ends m"><span>60 days ago</span><span>today</span></div></section>
-      <section th:if="${!#lists.isEmpty(history)}"><h2>Past weeks</h2>
-        <ul><li class="todo" th:each="c : ${history}"><span class="say-what" th:text="${c.body}"></span><span class="m end" th:text="${c.outcome.label + ', ' + @fmt.day(c.dueOn)}"></span></li></ul></section>
     </div>
   </div>
 </th:block>

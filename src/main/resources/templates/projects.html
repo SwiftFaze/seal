@@ -9,13 +9,7 @@
   </section>
   <section class="rows" th:if="${!#lists.isEmpty(parked)}"><h2>Parked</h2><th:block th:each="p : ${parked}"><th:block th:replace="~{::row(${p})}"></th:block></th:block></section>
   <section class="rows" th:if="${!#lists.isEmpty(released)}"><h2>Released</h2>
-    <div class="shelf">
-      <a th:each="p : ${released}" th:href="@{/projects/{id}(id=${p.project.id})}">
-        <img th:if="${p.project.coverId}" class="cover" loading="lazy" alt="" th:src="@{/covers/{id}(id=${p.project.coverId})}"><span th:unless="${p.project.coverId}" class="cover none"></span>
-        <b th:text="${p.project.name}">EP</b>
-        <span class="m" th:text="${(p.project.alias != null ? p.project.alias + ', ' : '') + (p.project.kind.name() == 'EP' ? 'EP, ' : '') + @fmt.day(p.project.releasedAt)}"></span>
-      </a>
-    </div>
+    <div th:replace="~{parts :: shelf(${released.![project]})}"></div>
   </section>
   <dialog th:replace="~{parts :: newProject(${vault})}"></dialog>
 </th:block>

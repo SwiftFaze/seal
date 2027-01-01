@@ -372,10 +372,12 @@
   function arrive() {
     if (path !== window.location.pathname) {
       sought = '';
+      editedLists = {};
       path = window.location.pathname;
       view.note = null;
       view.marks = null;
     }
+    editLists();
     showExport();
     view.moment = null;
     if ($('find') && sought) { $('find').value = sought; find(sought); }
@@ -440,9 +442,17 @@
     if (list) sendOrder(list);
   });
 
-  // ---- Editing is a class on <body>, which htmx never swaps, so it survives a saved form.
+  // ---- Editing a project is a class on <body>, which htmx never swaps, so it survives a saved form. A track's lists are
+  // edited one by one; their names are kept here and put back after a swap.
 
   var editedPage = null;
+  var editedLists = {};
+
+  function editLists() {
+    document.querySelectorAll('[data-list]').forEach(function (list) {
+      list.classList.toggle('editing', !!editedLists[list.dataset.list]);
+    });
+  }
 
   function setEditing(on) {
     editedPage = on ? window.location.pathname : null;
@@ -484,7 +494,10 @@
     var button = event.target.closest('button, canvas');
     if (!button) return clickRow(event);
     var data = button.dataset;
-    if (data.edit !== undefined) {
+    if (data.edit) {
+      editedLists[data.edit] = !editedLists[data.edit];
+      editLists();
+    } else if (data.edit !== undefined) {
       setEditing(!document.body.classList.contains('editing'));
     } else if (data.open) {
       openDialog(button);

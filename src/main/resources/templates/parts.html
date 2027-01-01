@@ -55,6 +55,29 @@
   <div class="row" th:if="${p.ready}"><button type="button" class="solid" data-open="release-project" th:text="${'Release ' + p.project.name}">Release</button></div>
 </section>
 
+<!-- Brings out the controls of the list it stands in, which has the same name in data-list. -->
+<button type="button" class="link" th:fragment="edit(list, label)" th:attr="data-edit=${list}"><span class="v" th:text="${label}">Edit</span><span class="e">Done</span></button>
+
+<div class="figures" th:fragment="figures(all)" th:classappend="${#lists.size(all) == 3} ? 'three'">
+  <div th:each="f : ${all}"><div class="num"><th:block th:text="${f.number}">8</th:block><small th:if="${f.unit}" th:text="${' ' + f.unit}"> h 20</small></div><p class="dim" th:text="${f.label}">in Live</p></div>
+</div>
+
+<th:block th:fragment="bars(all)">
+  <div class="bars"><div th:each="b : ${all}" th:classappend="${b.today} ? 'today'"><span class="m" th:text="${b.value}"></span><i th:if="${b.height > 0}" th:style="'height:' + ${b.height} + '%'"></i></div></div>
+  <div class="under m"><span th:each="b : ${all}" th:text="${b.label}">Mon</span></div>
+</th:block>
+
+<!-- To the week or year before or after; without an address it is off. -->
+<th:block th:fragment="step(href, label, on)"><a class="btn step" th:if="${href}" th:href="${href}" th:attr="aria-label=${label}"><svg viewBox="0 0 14 14"><path th:attr="d=${on ? 'M4 2v10l7-5z' : 'M10 2v10L3 7z'}"/></svg></a><button type="button" class="step" th:unless="${href}" disabled th:attr="aria-label=${label}"><svg viewBox="0 0 14 14"><path th:attr="d=${on ? 'M4 2v10l7-5z' : 'M10 2v10L3 7z'}"/></svg></button></th:block>
+
+<div class="shelf" th:fragment="shelf(projects)">
+  <a th:each="p : ${projects}" th:href="@{/projects/{id}(id=${p.id})}">
+    <img th:if="${p.coverId}" class="cover" loading="lazy" alt="" th:src="@{/covers/{id}(id=${p.coverId})}"><span th:unless="${p.coverId}" class="cover none"></span>
+    <b th:text="${p.name}">EP</b>
+    <span class="m" th:text="${(p.alias != null ? p.alias + ', ' : '') + (p.kind.name() == 'EP' ? 'EP, ' : '') + @fmt.day(p.releasedAt)}"></span>
+  </a>
+</div>
+
 <!-- One written line. "ticks" is whether it can be ticked, "here" whether this is its track's own page. -->
 <li class="todo" th:fragment="note(note, ticks, here)" th:classappend="${note.done} ? 'done'" th:attr="data-note=${note.id},data-at=${note.atSeconds},data-pin=${here and note.kind.name() == 'TODO' and note.atSeconds != null ? 'true' : null}">
   <form class="plain" th:if="${ticks}" method="post" th:action="@{/tracks/{t}/notes/{n}/done(t=${note.trackId},n=${note.id})}"><input type="hidden" name="done" th:value="${!note.done}"><button class="tick" th:attr="aria-pressed=${note.done},aria-label=${'Done: ' + note.body}"></button></form>

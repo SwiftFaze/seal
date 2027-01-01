@@ -17,10 +17,10 @@
   <description>Tracks Ableton projects until they are closed</description>
 
   <properties>
-    <java.version>21</java.version>
-    <maven.compiler.release>21</maven.compiler.release>
+    <java.version>22</java.version>
+    <maven.compiler.release>22</maven.compiler.release>
     <kotlin.version>2.2.21</kotlin.version>
-    <kotlin.compiler.jvmTarget>21</kotlin.compiler.jvmTarget>
+    <kotlin.compiler.jvmTarget>22</kotlin.compiler.jvmTarget>
     <sqlite-jdbc.version>3.53.4.0</sqlite-jdbc.version>
     <junit-jupiter.version>5.13.4</junit-jupiter.version>
     <archunit.version>1.5.1</archunit.version>
@@ -163,6 +163,8 @@
                 <exclude>dev/seal/SealApplication*</exclude>
                 <!-- Talks to the Windows notification area: no display in CI. -->
                 <exclude>dev/seal/service/Tray*</exclude>
+                <!-- Asks Windows itself: CI runs on Linux. -->
+                <exclude>dev/seal/service/WindowsScreen*</exclude>
               </excludes>
               <rules>
                 <rule>

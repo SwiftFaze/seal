@@ -18,6 +18,12 @@ data class Folder(
     val trackId: Long,
 )
 
+/** A day a track was saved on. */
+data class Session(
+    val trackId: Long,
+    val day: LocalDate,
+)
+
 @Repository
 class TrackStore(
     private val jdbc: JdbcClient,
@@ -169,6 +175,17 @@ class TrackStore(
     /** The days anything was saved on, newest first. */
     fun sessionDays(): List<LocalDate> =
         jdbc.list("SELECT DISTINCT substr(saved_at, 1, 10) AS day FROM saves ORDER BY day DESC") { LocalDate.parse(it.getString("day")) }
+
+    /** From [from] up to, but not on, [until]. */
+    fun sessions(
+        from: LocalDate,
+        until: LocalDate,
+    ): List<Session> =
+        jdbc.list(
+            "SELECT DISTINCT track_id, substr(saved_at, 1, 10) AS day FROM saves WHERE saved_at >= ? AND saved_at < ?",
+            from,
+            until,
+        ) { Session(it.getLong("track_id"), it.day("day")!!) }
 
     fun sessionDaysSince(
         since: LocalDateTime,

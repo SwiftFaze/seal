@@ -29,9 +29,9 @@ if ($Uninstall) {
 }
 
 $java = if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME 'bin\javaw.exe' } else { (Get-Command javaw).Source }
-if (-not (Test-Path $java)) { throw 'Seal needs a JDK, version 21 or newer. Install one and set JAVA_HOME.' }
+if (-not (Test-Path $java)) { throw 'Seal needs a JDK, version 22 or newer. Install one and set JAVA_HOME.' }
 $major = (Get-Item $java).VersionInfo.ProductMajorPart
-if ($major -lt 21) { throw "Seal needs JDK 21 or newer; $java is version $major." }
+if ($major -lt 22) { throw "Seal needs JDK 22 or newer; $java is version $major." }
 
 $repo = Split-Path $PSScriptRoot
 Push-Location $repo

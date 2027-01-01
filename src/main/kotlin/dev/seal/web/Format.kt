@@ -35,6 +35,12 @@ class Format(
         }
     }
 
+    /** "1 h 50", or "45 min" when it is less than an hour. */
+    fun duration(seconds: Int): String {
+        val minutes = seconds / MINUTE
+        return if (minutes < MINUTE) "$minutes min" else "${minutes / MINUTE} h" + (minutes % MINUTE).let { if (it > 0) " $it" else "" }
+    }
+
     fun count(
         number: Number,
         one: String,
