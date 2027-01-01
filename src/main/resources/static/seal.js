@@ -310,7 +310,7 @@
     view.hover = null;
     if (!$('times')) return drawing.draw();
     $('times').hidden = !marks;
-    $('times-off').hidden = !!marks;
+    if ($('times-off')) $('times-off').hidden = !!marks;
     if (marks) {
       $('times-name').textContent = drawing.sections()[marks.length].name;
       $('times-undo').hidden = marks.length < 2;
@@ -556,19 +556,17 @@
   function find(text) {
     sought = text;
     var words = text.trim().toLowerCase();
+    var total = 0;
     document.querySelectorAll('[data-found]').forEach(function (group) {
       var found = 0;
       group.querySelectorAll('.vr').forEach(function (row) {
         row.hidden = row.dataset.name.toLowerCase().indexOf(words) < 0;
         if (!row.hidden) found++;
       });
-      var none = group.querySelector('[data-none]');
-      if (none) {
-        none.hidden = found > 0;
-        if (!none.dataset.empty || none.dataset.empty === 'false') none.textContent = 'No track by that name in the vault.';
-      }
-      if (group.dataset.found === 'searching') group.hidden = !words || !found;
+      group.hidden = !found || (group.dataset.found === 'searching' && !words);
+      if (!group.hidden) total += found;
     });
+    $('none').hidden = total > 0;
     drawing.draw();
   }
 

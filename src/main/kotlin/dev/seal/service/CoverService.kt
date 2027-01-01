@@ -23,7 +23,7 @@ class CoverService(
         file: MultipartFile,
     ) {
         val project = projects.get(projectId)
-        if (project.releasedAt != null) throw RuleBroken("It's released. Its cover stays as it is.")
+        if (project.releasedAt != null) throw RuleBroken("A released project keeps its cover.")
         if (file.isEmpty) throw RuleBroken("Choose a file first.")
         val now = LocalDateTime.now(clock)
         val (path, type) = library.keepCover(file, now)

@@ -66,11 +66,11 @@ class FinishingTest : SealTest() {
         assertEquals("Settle the track order first.", submit("/projects/$ep/release"))
         submit("/projects/$ep/order-done", "done" to true)
         assertEquals("Finish the artwork first.", submit("/projects/$ep/release"))
-        assertContains(page("/"), "You can release it once")
+        assertContains(page("/"), "tracks closed")
         submit("/projects/$ep/artwork-done", "done" to true)
         assertContains(page("/"), "Release Record")
         assertNull(submit("/projects/$ep/release"))
-        assertContains(page("/projects/$ep"), "touch it any more")
+        assertContains(page("/projects/$ep"), "Released ")
         assertContains(assertNotNull(submit("/tracks/$one/unlock", "reason" to "one more tweak")), "is released")
     }
 
@@ -183,7 +183,7 @@ class FinishingTest : SealTest() {
         assertContains(page("/"), "Did you do it?")
         assertNull(submit("/commitments/$id/answer", "outcome" to "PARTLY"))
         assertContains(page("/"), "What will you finish by Sunday?")
-        assertContains(page("/"), "Promise the same again")
+        assertContains(page("/"), "Commit to it again")
         assertNull(submit("/commitments/$id/undo"))
         assertContains(page("/"), "Did you do it?")
         assertNull(submit("/commitments/$id/answer", "outcome" to "PARTLY"))
@@ -229,7 +229,7 @@ class FinishingTest : SealTest() {
     fun `a parked project whose date has passed gets a new one`() {
         val ep = newProject("Record")
         assertNull(submit("/projects/$ep/park", "parked" to true))
-        assertContains(page("/projects/$ep"), "Take it up again")
+        assertContains(page("/projects/$ep"), "Resume")
         clock.time = clock.time.plusYears(1)
         assertNull(submit("/projects/$ep/park", "parked" to false))
         assertEquals(LocalDate.parse("2028-04-06"), projectStore.find(ep)?.deadline)

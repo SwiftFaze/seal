@@ -171,7 +171,7 @@ class Views(
 
     private fun dueLine(standing: Standing): String {
         val pace = standing.pace
-        val steady = "${dueShort(standing)} A steady pace would be at ${pace.planned}% today."
+        val steady = "${dueShort(standing)} Planned for today: ${pace.planned}%."
         val landsOn = pace.landsOn ?: return steady
         val verdict =
             when {
@@ -179,7 +179,7 @@ class Views(
                 pace.daysLate < 0 -> "${format.count(-pace.daysLate, "day")} early"
                 else -> "right on the date"
             }
-        return "$steady At the pace so far it lands on ${format.day(landsOn)}, $verdict."
+        return "$steady Heading for ${format.day(landsOn)}, $verdict."
     }
 
     private companion object {

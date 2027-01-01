@@ -69,7 +69,7 @@ class PagesTest : SealTest() {
         val html = page("/tracks/$id")
         assertContains(html, "data-at=\"1.5\"")
         assertContains(html, "&lt;b&gt;Snare&lt;/b&gt;")
-        assertContains(html, "saved the set since the last export")
+        assertContains(html, "Saved since the last export")
         val note = jdbc.sql("SELECT id FROM notes").query(Long::class.java).single()
         submit("/tracks/$id/notes/$note/kind", "kind" to "AFTER_RELEASE")
         assertNotNull(submit("/tracks/${id + 1}/notes/$note/delete"))
@@ -120,15 +120,22 @@ class PagesTest : SealTest() {
     }
 
     @Test
-    fun `the vault sorts by age and shows exports without a track`() {
+    fun `the vault sorts by the Ableton projects, and exports without one come last`() {
         // "Old" was begun first and saved last.
         liveSet("Old", clock.time.minusDays(1), listOf("2026-02-01 120000"))
         liveSet("Young", clock.time.minusDays(5))
         export("mystery.wav", clock.time.minusDays(3))
         scan.scan()
         val names = { path: String -> Regex("class=\"name\"[^>]*>([^<]+)<").findAll(page(path)).map { it.groupValues[1] }.toList() }
-        assertEquals(listOf("Old", "mystery.wav", "Young"), names("/tracks"))
-        assertEquals(listOf("mystery.wav", "Young", "Old"), names("/tracks?sort=CREATED"))
+        // A new export doesn't make a project newer, and one without a project comes after them all.
+        export("Young.wav", clock.time.minusHours(1))
+        scan.scan()
+        assertEquals(listOf("Old", "Young", "mystery.wav"), names("/tracks"))
+        assertEquals(listOf("Young", "Old", "mystery.wav"), names("/tracks?sort=CREATED"))
+        // A folder older than the saves Live still remembers says when the project really began.
+        jdbc.sql("UPDATE track_folders SET created_at = '2025-10-11T09:00:00' WHERE name = 'Young'").update()
+        scan.scan()
+        assertEquals(listOf("Old", "Young", "mystery.wav"), names("/tracks?sort=CREATED"))
         val stray = versions.unsorted().single().id
         assertContains(page("/tracks"), "No project")
         assertContains(page("/tracks"), "/unsorted#export-$stray")
@@ -141,20 +148,20 @@ class PagesTest : SealTest() {
     fun `scans on demand`() {
         liveSet("AB12", clock.time)
         assertNull(submit("/scan"))
-        assertContains(page("/settings"), "Last looked at your folders")
+        assertContains(page("/settings"), "Last scan: ")
     }
 
     @Test
     fun `section times name the ring and show what isn't written`() {
         val id = trackWithExport()
         listOf("Intro", "Drop", "Outro").forEach { submit("/tracks/$id/sections", "name" to it) }
-        assertContains(page("/tracks/$id"), "where the sections start")
+        assertContains(page("/tracks/$id"), "Set section times")
         assertContains(assertNotNull(submit("/tracks/$id/sections/times", "starts" to "0,1.5,1.2")), "start after the one before")
         assertNotNull(submit("/tracks/$id/sections/times", "starts" to "0,0.5,1,1.5"))
         assertNull(submit("/tracks/$id/sections/times", "starts" to "0,0.5"))
         assertEquals(listOf(0.0, 0.5, null), tracks.find(id)?.sections?.map { it.startsAt })
         val html = page("/tracks/$id")
-        assertContains(html, "Section times are yours")
+        assertContains(html, "Change section times")
         // Nothing is ticked yet, so only the intro of the two seconds counts as written.
         assertContains(html, "data-written=\"0.25\"")
     }

@@ -116,7 +116,7 @@ class SettingsController(
         redirect: RedirectAttributes,
     ): String {
         settings.choose(projects, exports, library, since)
-        redirect.addFlashAttribute("said", "Folders saved. Press Scan now, or wait a few minutes.")
+        redirect.addFlashAttribute("said", "Folders saved.")
         return "redirect:/settings"
     }
 
@@ -131,7 +131,7 @@ class SettingsController(
     @PostMapping("/scan")
     fun scanNow(redirect: RedirectAttributes): String {
         if (settings.folders() == null) throw RuleBroken("Choose your folders first.")
-        val report = scan.scan() ?: throw RuleBroken("Seal is already looking through your folders. Try again in a minute.")
+        val report = scan.scan() ?: throw RuleBroken("A scan is already running.")
         redirect.addFlashAttribute("said", "Found ${report.newTracks} new tracks and ${report.newVersions} new versions.")
         return "redirect:/settings"
     }
@@ -168,7 +168,7 @@ class UnsortedController(
     ): String {
         val track = service.get(trackId ?: throw RuleBroken("Choose a track first."))
         service.assign(id, track.id)
-        redirect.addFlashAttribute("said", "It's a version of ${track.name} now.")
+        redirect.addFlashAttribute("said", "Added to ${track.name}.")
         return "redirect:/unsorted"
     }
 
@@ -180,7 +180,7 @@ class UnsortedController(
     ): String {
         val version = versions.find(id) ?: throw RuleBroken("That file isn't here any more.")
         service.assign(id, service.create(version.fileName.substringBeforeLast('.')))
-        redirect.addFlashAttribute("said", "It's in the vault as a new track.")
+        redirect.addFlashAttribute("said", "Added as a new track.")
         return "redirect:/unsorted"
     }
 
@@ -190,7 +190,7 @@ class UnsortedController(
         redirect: RedirectAttributes,
     ): String {
         versions.dismiss(id)
-        redirect.addFlashAttribute("said", "Hidden. Seal won't ask about it again.")
+        redirect.addFlashAttribute("said", "Hidden.")
         return "redirect:/unsorted"
     }
 }

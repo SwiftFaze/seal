@@ -30,8 +30,8 @@ data class VaultRow(
     val href: String,
     val wave: Wave?,
     val line: String,
-    val stray: Boolean,
-    val age: Age,
+    /** What it is sorted by: a date of its Ableton project, or without one, of its export. */
+    val at: LocalDateTime?,
 )
 
 @Controller
@@ -49,28 +49,29 @@ class VaultController(
         @RequestParam(defaultValue = "MODIFIED") sort: VaultOrder,
         model: Model,
     ): String {
-        val known = ages.ofTracks()
+        val dates = ages.ofTracks().mapValues { sort.of(it.value) }
         val (placed, free) = tracks.all().partition { it.projectId != null }
-        val newestFirst = compareByDescending<VaultRow> { sort.of(it.age) }
+        val (inLive, loose) = free.partition { it.id in dates }
+        val newestFirst = compareByDescending<VaultRow> { it.at }
         model.addAttribute("sort", sort)
         model.addAttribute("sorts", VaultOrder.entries)
-        val loose = free.map { row(it, known.getValue(it.id), sort) } + versions.unsorted().map(::row)
-        model.addAttribute("vault", loose.sortedWith(newestFirst))
-        model.addAttribute("placed", placed.map { row(it, known.getValue(it.id), sort) }.sortedWith(newestFirst))
+        model.addAttribute("vault", inLive.map { row(it, dates[it.id]) }.sortedWith(newestFirst))
+        model.addAttribute("loose", (loose.map { row(it, null) } + versions.unsorted().map(::row)).sortedWith(newestFirst))
+        model.addAttribute("placed", placed.map { row(it, dates[it.id]) }.sortedWith(newestFirst))
         return "tracks"
     }
 
     private fun row(
         track: Track,
-        age: Age,
-        sort: VaultOrder,
+        date: LocalDateTime?,
     ): VaultRow {
         val view = views.track(track, trackService.kindOf(track))
+        val at = date ?: view.latest?.exportedAt
         val line =
             when {
                 track.projectId != null -> "${projects.get(track.projectId).name}, ${view.percent}%"
                 track.locked -> "closed"
-                else -> format.ago(sort.of(age))
+                else -> at?.let(format::ago).orEmpty()
             }
         return VaultRow(
             name = track.name,
@@ -78,8 +79,7 @@ class VaultController(
             href = "/tracks/${track.id}",
             wave = view.wave,
             line = line,
-            stray = false,
-            age = age,
+            at = at,
         )
     }
 
@@ -90,7 +90,6 @@ class VaultController(
             href = "/unsorted#export-${export.id}",
             wave = views.wave(null, export),
             line = format.ago(export.exportedAt),
-            stray = true,
-            age = Age(export.exportedAt, export.exportedAt),
+            at = export.exportedAt,
         )
 }

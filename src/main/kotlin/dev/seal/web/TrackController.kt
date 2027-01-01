@@ -204,7 +204,7 @@ class ClosingController(
         redirect: RedirectAttributes,
     ): String {
         service.lock(id)
-        redirect.addFlashAttribute("said", "${service.get(id).name} is closed. It counts as released.")
+        redirect.addFlashAttribute("said", "${service.get(id).name} is closed.")
         return request.back("/tracks/$id")
     }
 
@@ -227,7 +227,7 @@ class ClosingController(
     ): String {
         if (idea != null) notes.add(id, NoteKind.AFTER_RELEASE, idea)
         service.leaveClosed(id)
-        redirect.addFlashAttribute("said", if (idea == null) "Good. It stays closed." else "Kept under After release.")
+        redirect.addFlashAttribute("said", if (idea == null) "Left closed." else "Kept for after release.")
         return request.back("/tracks/$id")
     }
 }

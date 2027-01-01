@@ -51,8 +51,7 @@
     <div class="chk still"><i th:classappend="${p.musicDone} ? 'f'"></i>Track finished</div>
     <div class="chk still"><i th:classappend="${p.artworkDone} ? 'f'"></i>Artwork finished</div>
   </th:block>
-  <p class="dim under-list" th:if="${ep}" th:text="${p.closed + ' of ' + @fmt.count(p.tracks.size(), 'track') + ' closed. ' + (p.ready ? 'Everything is done.' : 'You can release it once all three are done.')}"></p>
-  <p class="dim under-list" th:unless="${ep}" th:text="${p.ready ? 'Everything is done. Releasing it closes the track.' : 'You can release it once both are done. Releasing it closes the track.'}"></p>
+  <p class="dim under-list" th:if="${ep}" th:text="${p.closed + ' of ' + @fmt.count(p.tracks.size(), 'track') + ' closed'}"></p>
   <div class="row" th:if="${p.ready}"><button type="button" class="solid" data-open="release-project" th:text="${'Release ' + p.project.name}">Release</button></div>
 </section>
 
@@ -80,7 +79,6 @@
     <label>First track<select name="trackId"><option value="">None yet</option><option th:each="t : ${vault}" th:value="${t.id}" th:text="${t.name}"></option></select></label>
     <label>Alias (optional)<input name="alias" maxlength="40"></label>
     <label>Release date (optional)<input type="date" name="deadline"></label>
-    <p class="dim">Without a date, a single gets two months and an EP three.</p>
     <p class="problem" role="alert" hidden></p>
     <div class="row dfoot"><button class="solid">Start project</button><button type="button" data-close>Cancel</button></div>
   </form>
@@ -97,8 +95,8 @@
       <p class="problem" role="alert" hidden></p>
       <div class="row dfoot"><button class="solid">Save</button><button type="button" data-close>Cancel</button></div>
     </form>
-    <form class="row dx" th:if="${!p.project.parked}" method="post" th:action="@{/projects/{id}/park(id=${p.project.id})}"><input type="hidden" name="parked" value="true"><button class="link">Park it</button><span class="dim">Clears its place. Tracks stay on it.</span></form>
-    <form class="row dx" method="post" th:action="@{/projects/{id}/delete(id=${p.project.id})}" data-confirm="Delete this project? Its tracks, notes and versions stay, back in the vault."><button class="link">Delete it</button><span class="dim">Its tracks go back to the vault.</span></form>
+    <form class="row dx" th:if="${!p.project.parked}" method="post" th:action="@{/projects/{id}/park(id=${p.project.id})}"><input type="hidden" name="parked" value="true"><button class="link">Park it</button></form>
+    <form class="row dx" method="post" th:action="@{/projects/{id}/delete(id=${p.project.id})}" data-confirm="Delete this project? Its tracks, notes and versions stay, back in the vault."><button class="link">Delete it</button></form>
   </dialog>
 
   <dialog id="new-cover" aria-labelledby="new-cover-title">
@@ -123,7 +121,7 @@
   <dialog id="release-project" aria-labelledby="release-project-title" th:if="${p.ready}">
     <form method="post" th:action="@{/projects/{id}/release(id=${p.project.id})}">
       <h2 id="release-project-title" th:text="${'Release ' + p.project.name + '?'}">Release it?</h2>
-      <p>After this you can't change it or its tracks. That's the point.</p>
+      <p>After this you can't change it or its tracks.</p>
       <p class="problem" role="alert" hidden></p>
       <div class="row dfoot"><button class="solid">Release it</button><button type="button" data-close>Cancel</button></div>
     </form>

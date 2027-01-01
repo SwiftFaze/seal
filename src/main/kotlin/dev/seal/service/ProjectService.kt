@@ -46,8 +46,7 @@ class ProjectService(
 
     fun get(id: Long): Project = projects.find(id) ?: throw RuleBroken("That project isn't here any more.")
 
-    private fun unreleased(id: Long): Project =
-        get(id).also { if (it.releasedAt != null) throw RuleBroken("${it.name} is released. It's done.") }
+    private fun unreleased(id: Long): Project = get(id).also { if (it.releasedAt != null) throw RuleBroken("${it.name} is released.") }
 
     fun standing(project: Project): Standing {
         val members = tracks.ofProject(project.id)

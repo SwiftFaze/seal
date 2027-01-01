@@ -4,6 +4,7 @@ import dev.seal.domain.EventKind
 import dev.seal.domain.Matching
 import dev.seal.domain.TrackEvent
 import dev.seal.domain.Version
+import dev.seal.store.AgeStore
 import dev.seal.store.Export
 import dev.seal.store.Folder
 import dev.seal.store.TrackStore
@@ -35,6 +36,7 @@ class ScanService(
     private val ableton: AbletonFolders,
     private val tracks: TrackStore,
     private val versions: VersionStore,
+    private val ages: AgeStore,
     private val library: Library,
     private val clock: Clock,
 ) {
@@ -86,6 +88,7 @@ class ScanService(
             if (folder == null && project.saves.none { it >= since }) continue
             val trackId = folder?.trackId ?: add(project).also { added++ }
             tracks.addSaves(trackId, project.saves)
+            ages.folderMade(path, project.madeAt)
         }
         return added
     }

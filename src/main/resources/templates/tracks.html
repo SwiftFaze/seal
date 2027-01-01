@@ -2,22 +2,24 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Vault', 'vault', ~{::content})}">
 <body>
 <th:block th:fragment="content">
-  <div class="top"><div><h1>Vault</h1><p class="dim">Tracks that aren't on a project, and exports that aren't sorted yet. Nothing in here nags you.</p></div><div class="row end"><button type="button" class="solid" data-open="new-track">Add track</button></div></div>
+  <div class="top"><div><h1>Vault</h1></div><div class="row end"><button type="button" class="solid" data-open="new-track">Add track</button></div></div>
   <div class="row">
     <input id="find" type="search" placeholder="Find any track" aria-label="Find any track" autocomplete="off">
     <div class="sorts" role="group" aria-label="Sort by"><a class="btn" th:each="o : ${sorts}" th:href="@{/tracks(sort=${o.name()})}" th:attr="aria-current=${o == sort ? 'true' : null}" th:text="${o.label}">Recently modified</a></div>
   </div>
   <section class="rows" data-found>
     <th:block th:each="row : ${vault}"><th:block th:replace="~{::row(${row})}"></th:block></th:block>
-    <p class="dim" data-none th:hidden="${!#lists.isEmpty(vault)}" th:attr="data-empty=${#lists.isEmpty(vault)}">The vault is empty. Every track Seal knows is on a project.</p>
+  </section>
+  <section class="rows" data-found th:if="${!#lists.isEmpty(loose)}"><h2>No project</h2>
+    <th:block th:each="row : ${loose}"><th:block th:replace="~{::row(${row})}"></th:block></th:block>
   </section>
   <section class="rows" data-found="searching" hidden th:if="${!#lists.isEmpty(placed)}"><h2>On a project</h2>
     <th:block th:each="row : ${placed}"><th:block th:replace="~{::row(${row})}"></th:block></th:block>
   </section>
+  <p class="dim" id="none" th:hidden="${!#lists.isEmpty(vault) or !#lists.isEmpty(loose)}">No tracks.</p>
   <dialog id="new-track" aria-labelledby="new-track-title">
     <form method="post" action="/tracks">
       <h2 id="new-track-title">Add a track</h2>
-      <p class="dim">Seal finds tracks in your Ableton folder by itself. Add one here if it has no project there.</p>
       <label>Name<input name="name" required maxlength="80" autofocus></label>
       <p class="problem" role="alert" hidden></p>
       <div class="row dfoot"><button class="solid">Add track</button><button type="button" data-close>Cancel</button></div>
@@ -25,7 +27,7 @@
   </dialog>
 </th:block>
 <div class="vr pick" th:fragment="row(row)" th:attr="data-name=${row.words}">
-  <div class="what"><a class="name" th:href="${row.href}" th:title="${row.name}" th:text="${row.name}">AB12</a><p class="dim" th:if="${row.stray}">No project</p></div>
+  <a class="name" th:href="${row.href}" th:title="${row.name}" th:text="${row.name}">AB12</a>
   <canvas th:replace="~{parts :: wave(${row.wave})}"></canvas>
   <span class="m"><th:block th:text="${row.wave != null ? @fmt.length(row.wave.seconds) : 'no export'}"></th:block><br><th:block th:text="${row.line}"></th:block></span>
   <th:block th:if="${row.wave}"><button th:replace="~{parts :: play(${row.wave.versionId}, ${row.name})}"></button></th:block><span class="noplay" th:unless="${row.wave}"></span>

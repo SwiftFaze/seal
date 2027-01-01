@@ -86,7 +86,7 @@ class TrackService(
         name: String,
     ) {
         val track = open(id)
-        if (track.sections.size >= MAX_SECTIONS) throw RuleBroken("$MAX_SECTIONS sections is plenty.")
+        if (track.sections.size >= MAX_SECTIONS) throw RuleBroken("A track can have $MAX_SECTIONS sections at most.")
         sections.add(track.id, required(name, "Give the section a name."))
     }
 

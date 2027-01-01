@@ -3,14 +3,14 @@
 <body>
 <th:block th:fragment="content">
   <section class="ask br" th:if="${!#lists.isEmpty(problems)}">
-    <div><h2>Seal couldn't read everything</h2><ul><li th:each="p : ${problems}" th:text="${p}"></li></ul></div>
+    <div><h2>Couldn't read everything</h2><ul><li th:each="p : ${problems}" th:text="${p}"></li></ul></div>
     <form class="row plain" method="post" action="/scan"><button>Scan again</button></form>
   </section>
 
   <section class="ask br" th:each="t : ${reopened}">
     <div>
       <h2 th:text="${'You saved ' + t.name + ' again'}">You saved it again</h2>
-      <p class="large" th:text="${'You closed it on ' + @fmt.day(t.lockedAt) + '.'}"></p>
+      <p class="large" th:text="${'Closed on ' + @fmt.day(t.lockedAt)}"></p>
       <p class="m" th:text="${'Last saved ' + @fmt.ago(t.lastSavedAt)}"></p>
     </div>
     <div class="row">
@@ -22,7 +22,6 @@
       <form method="post" th:action="@{/tracks/{id}/leave-closed(id=${t.id})}">
         <h2 th:id="${'idea-title-' + t.id}">Keep the idea for later</h2>
         <label>What did you want to change?<input name="idea" required maxlength="500" autofocus></label>
-        <p class="dim">It goes under After release. The track stays closed.</p>
         <p class="problem" role="alert" hidden></p>
         <div class="row dfoot"><button class="solid">Keep it</button><button type="button" data-close>Cancel</button></div>
       </form>
@@ -32,9 +31,9 @@
 
   <section class="ask br" th:if="${due}">
     <div>
-      <h2>Sunday came. Did you do it?</h2>
+      <h2>Did you do it?</h2>
       <p class="large" th:text="${commitment.body}">Finish the mix</p>
-      <p class="m" th:text="${'Since you said it: saved on ' + @fmt.count(evidence.daysSaved, 'day') + ', ' + @fmt.count(evidence.newVersions, 'export')}"></p>
+      <p class="m" th:text="${'saved on ' + @fmt.count(evidence.daysSaved, 'day') + ', ' + @fmt.count(evidence.newVersions, 'export')}"></p>
     </div>
     <form class="row plain" method="post" th:action="@{/commitments/{id}/answer(id=${commitment.id})}">
       <button class="solid" name="outcome" value="DONE">Done</button>
@@ -49,13 +48,13 @@
   </div>
   <th:block th:if="${commitment == null and main != null}">
     <div class="sunday tight" th:if="${answered != null}" th:with="how=${answered.outcome.name()}">
-      <span class="dim" th:text="${how == 'DONE' ? 'Done. That one counts.' : (how == 'PARTLY' ? 'Partly. It''s written down below.' : 'Not this week. It''s written down below.')}"></span>
+      <span class="dim" th:text="${how == 'DONE' ? 'Done' : (how == 'PARTLY' ? 'Partly done' : 'Not done')}"></span>
       <form class="plain end" method="post" th:action="@{/commitments/{id}/undo(id=${answered.id})}"><button class="link">Undo</button></form>
-      <form class="plain" th:if="${how != 'DONE'}" method="post" action="/commitments"><input type="hidden" name="body" th:value="${answered.body}"><input type="hidden" name="trackId" th:value="${answered.trackId}"><button>Promise the same again</button></form>
+      <form class="plain" th:if="${how != 'DONE'}" method="post" action="/commitments"><input type="hidden" name="body" th:value="${answered.body}"><input type="hidden" name="trackId" th:value="${answered.trackId}"><button>Commit to it again</button></form>
     </div>
     <form class="sunday" method="post" action="/commitments">
       <b>What will you finish by Sunday?</b>
-      <input name="body" required maxlength="200" aria-label="Your commitment" placeholder="One thing you can finish, not work on">
+      <input name="body" required maxlength="200" aria-label="Your commitment" placeholder="One thing to finish">
       <select name="trackId" aria-label="Track"><option value="">No track</option><option th:each="t : ${choices}" th:value="${t.id}" th:text="${t.name}"></option></select>
       <button class="solid">Commit</button>
     </form>
@@ -64,7 +63,7 @@
   <!-- Nothing is running -->
   <th:block th:if="${main == null}">
     <div class="top">
-      <div><h1>Nothing is running</h1><p class="dim">Pick one thing to finish. One EP and one single at a time.</p></div>
+      <div><h1>Nothing is running</h1></div>
       <div class="row end"><button type="button" data-open="new-project" data-fill-kind="EP">Start an EP</button><button type="button" class="solid" data-open="new-project" data-fill-kind="SINGLE">Start a single</button></div>
     </div>
     <section class="box one br" th:if="${!#lists.isEmpty(recent)}">
@@ -78,7 +77,7 @@
         </div>
       </div>
     </section>
-    <p class="dim" th:if="${#lists.isEmpty(recent)}">The vault is empty. Tracks appear there when Seal finds them in your Ableton folder.</p>
+    <p class="dim" th:if="${#lists.isEmpty(recent)}">The vault is empty.</p>
     <div class="row gap"><a class="btn" href="/tracks">Open the vault</a></div>
     <div class="foot" th:if="${!#lists.isEmpty(history)}"><section th:replace="~{::past}"></section></div>
   </th:block>
@@ -112,15 +111,15 @@
         </th:block>
       </div>
       <div class="docks">
-        <p class="dock dim" data-dock="">Pick a track to see what's next on it.</p>
+        <p class="dock dim" data-dock="">No track picked</p>
         <th:block th:each="p : ${ {main, second} }" th:if="${p != null}">
           <aside class="dock" hidden th:each="view : ${p.tracks}" th:with="t=${view.track}" th:attr="data-dock=${t.id},aria-label=${t.name}">
             <div class="row"><h2 th:text="${t.name}">AB12</h2><th:block th:replace="~{parts :: tag(${view})}"></th:block></div>
             <div class="num" th:text="${view.percent + '%'}">54%</div>
             <div th:replace="~{parts :: bits(${view})}"></div>
-            <p class="dim" th:text="${t.locked ? 'Closed. Nothing left to do.' : view.now + ', saved ' + @fmt.ago(t.lastSavedAt)}"></p>
-            <p th:if="${view.latest == null}">Nothing exported yet, so there's nothing to hear. A rough bounce is enough.</p>
-            <p th:if="${view.latest != null and view.stale and !t.locked}" th:text="${'Saved since the last export (' + @fmt.day(view.latest.exportedAt) + '). Bounce it to hear where it really is.'}"></p>
+            <p class="dim" th:text="${t.locked ? 'Closed' : view.now + ', saved ' + @fmt.ago(t.lastSavedAt)}"></p>
+            <p th:if="${view.latest == null}">No export yet</p>
+            <p th:if="${view.latest != null and view.stale and !t.locked}" th:text="${'Saved since the last export, ' + @fmt.day(view.latest.exportedAt)}"></p>
             <ul th:if="${!t.locked}"><th:block th:each="n, i : ${view.next}" th:if="${i.index < 3}"><th:block th:replace="~{parts :: note(${n}, true, false)}"></th:block></th:block></ul>
             <div class="row bottom">
               <a class="btn solid" th:href="@{/tracks/{id}(id=${t.id})}">Open track</a>
@@ -134,12 +133,11 @@
       <section th:replace="~{parts :: release(${main})}"></section>
       <section th:if="${second == null}">
         <h2 th:text="${ep ? 'Room for a single' : 'Room for an EP'}">Room for a single</h2>
-        <p class="dim">One EP and one single at a time.</p>
         <div class="row"><button type="button" data-open="new-project" th:attr="data-fill-kind=${ep ? 'SINGLE' : 'EP'}" th:text="${ep ? 'Start a single' : 'Start an EP'}">Start a single</button></div>
       </section>
       <th:block th:if="${!#lists.isEmpty(history)}">
       <section th:fragment="past">
-        <h2>What you said, what you did</h2>
+        <h2>Past weeks</h2>
         <ul><li class="todo" th:each="c : ${history}"><span class="say-what" th:text="${c.body}"></span><span class="m end" th:text="${c.outcome.label + ', ' + @fmt.day(c.dueOn)}"></span></li></ul>
       </section>
       </th:block>

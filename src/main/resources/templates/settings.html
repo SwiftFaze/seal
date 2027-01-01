@@ -2,29 +2,24 @@
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Settings', 'settings', ~{::content})}">
 <body>
 <th:block th:fragment="content">
-  <div class="top"><div><h1 th:text="${folders == null ? 'Where is your music?' : 'Settings'}">Settings</h1><p class="dim" th:if="${folders == null}">Seal watches two folders and keeps its own things in a third.</p></div></div>
+  <div class="top"><div><h1 th:text="${folders == null ? 'Where is your music?' : 'Settings'}">Settings</h1></div></div>
   <form class="set" method="post" action="/settings/folders">
-    <label>Ableton projects<input name="projects" required th:value="${folders?.projects}" placeholder="D:\Music\Ableton Projects"><span class="dim">Seal reads the names and dates of your sets here. It never opens or changes them.</span></label>
-    <label>Exports<input name="exports" required th:value="${folders?.exports}" placeholder="D:\Music\Exports"><span class="dim">Where you export WAVs. Each new one is copied and becomes a version of its track.</span></label>
-    <label>Seal's own folder<input name="library" required th:value="${folders?.library}" placeholder="D:\Music\Seal"><span class="dim">Copies of every version, covers, and a daily copy of the database. Expect 30 to 90 MB for each export. It's not a backup if it's on the same drive as your music.</span></label>
-    <label>Look back to<input type="date" name="since" required th:value="${folders != null ? folders.since : defaultSince}"><span class="dim">Sets and exports older than this are left alone.</span></label>
+    <label>Ableton projects<input name="projects" required th:value="${folders?.projects}" placeholder="D:\Music\Ableton Projects"></label>
+    <label>Exports<input name="exports" required th:value="${folders?.exports}" placeholder="D:\Music\Exports"></label>
+    <label>Seal's own folder<input name="library" required th:value="${folders?.library}" placeholder="D:\Music\Seal"></label>
+    <label>Ignore anything older than<input type="date" name="since" required th:value="${folders != null ? folders.since : defaultSince}"></label>
     <div class="row"><button class="solid">Save folders</button></div>
   </form>
   <div class="foot">
     <section th:if="${folders != null}">
-      <h2>Your folders</h2>
-      <p class="dim" th:text="${scan != null ? 'Last looked at your folders on ' + @fmt.time(scan.at) + '.' : 'Seal looks at your folders every 10 minutes.'}"></p>
+      <h2>Scan</h2>
+      <p class="dim" th:text="${scan != null ? 'Last scan: ' + @fmt.time(scan.at) : 'Not scanned yet.'}"></p>
       <ul th:if="${scan != null and !#lists.isEmpty(scan.problems)}"><li class="todo" th:each="p : ${scan.problems}" th:text="${p}"></li></ul>
       <form class="row" method="post" action="/scan"><button>Scan now</button></form>
     </section>
     <section th:if="${folders != null}">
       <h2>Reminders</h2>
-      <p class="dim">At most one Windows notification a day, after 17:00: the Sunday check-in, a closed track you saved again, a focus track left for a week, or a date that's slipping.</p>
       <form class="row" method="post" action="/settings/reminders"><input type="hidden" name="on" th:value="${!reminders}"><button th:text="${reminders ? 'Turn reminders off' : 'Turn reminders on'}"></button></form>
-    </section>
-    <section>
-      <h2>Turning Seal off</h2>
-      <p class="dim">Right-click the red icon by the clock and choose Quit. To stop it starting with Windows, switch Seal off in Windows Settings, under Apps, Startup.</p>
     </section>
   </div>
 </th:block>

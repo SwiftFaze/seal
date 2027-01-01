@@ -9,11 +9,11 @@
       <h1 th:text="${p.name}">EP</h1>
       <p class="dim" th:text="${p.kind.label + ', ' + @fmt.count(view.tracks.size(), 'track') + (p.alias != null ? ', ' + p.alias : '')}"></p>
       <div class="num" th:text="${out ? 'Out' : view.percent + '%'}">46%</div>
-      <p th:if="${out}" th:text="${'Released ' + @fmt.day(p.releasedAt) + '. You can''t touch it any more.'}"></p>
-      <p th:if="${parked}">Parked. No date, and it doesn't nag you.</p>
+      <p th:if="${out}" th:text="${'Released ' + @fmt.day(p.releasedAt)}"></p>
+      <p th:if="${parked}">Parked</p>
       <p th:if="${!out and !parked}"><b class="late" th:if="${view.standing.pace.behind}">Behind.</b> <th:block th:text="${view.dueLine}"></th:block></p>
       <div class="row">
-        <form class="plain" th:if="${parked}" method="post" th:action="@{/projects/{id}/park(id=${p.id})}"><input type="hidden" name="parked" value="false"><button class="solid">Take it up again</button></form>
+        <form class="plain" th:if="${parked}" method="post" th:action="@{/projects/{id}/park(id=${p.id})}"><input type="hidden" name="parked" value="false"><button class="solid">Resume</button></form>
         <button type="button" th:if="${view.playable != ''}" th:classappend="${parked} ? '' : 'solid'" th:attr="data-queue=${view.playable}">Play</button>
         <button type="button" th:if="${!out}" data-open="edit-project">Edit</button>
         <button type="button" th:if="${!out}" data-open="new-cover" th:text="${p.coverId != null ? 'Change cover' : 'Add cover'}">Add cover</button>
@@ -31,9 +31,9 @@
 
   <div class="foot">
     <th:block th:if="${out}">
-      <section><h2>How long it took</h2><p class="dim" th:text="${(daysTaken != null ? @fmt.count(daysTaken, 'day') + ' from first save to release, and ' : '') + @fmt.count(exports, 'export') + '.'}"></p></section>
+      <section><h2>Time taken</h2><p class="dim" th:text="${(daysTaken != null ? @fmt.count(daysTaken, 'day') + ' from first save to release, ' : '') + @fmt.count(exports, 'export')}"></p></section>
       <section><h2>Ideas for next time</h2>
-        <ul><li class="todo" th:each="n : ${ideas}"><span class="say-what" th:text="${n.body}"></span></li><li class="dim" th:if="${#lists.isEmpty(ideas)}">None kept.</li></ul></section>
+        <ul><li class="todo" th:each="n : ${ideas}"><span class="say-what" th:text="${n.body}"></span></li><li class="dim" th:if="${#lists.isEmpty(ideas)}">None</li></ul></section>
     </th:block>
     <th:block th:if="${!out and !parked}">
       <section th:replace="~{parts :: release(${view})}"></section>
