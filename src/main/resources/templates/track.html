@@ -4,7 +4,7 @@
 <th:block th:fragment="content" th:with="t=${view.track},ep=${project != null and project.kind.name() == 'EP'},out=${project != null and project.releasedAt != null},timed=${!#lists.isEmpty(view.track.sections) and view.track.sections[0].startsAt != null}">
   <div class="top">
     <div><h1><th:block th:text="${t.name}">AB12</th:block> <th:block th:replace="~{parts :: tag(${view})}"></th:block></h1>
-      <p class="dim"><a th:if="${project}" th:href="@{/projects/{id}(id=${project.id})}" th:text="${ep ? 'Track ' + number + ' of ' + project.name : project.name + ', ' + #strings.toLowerCase(project.kind.label)}"></a><th:block th:if="${project == null}">In the vault</th:block><th:block th:text="${(t.alias != null ? ', ' + t.alias : '') + ', saved ' + @fmt.ago(t.lastSavedAt)}"></th:block></p></div>
+      <p class="dim"><a th:if="${project}" th:href="@{/projects/{id}(id=${project.id})}" th:text="${ep ? 'Track ' + number + ' of ' + project.name : project.name + ', ' + #strings.toLowerCase(project.kind.label)}"></a><th:block th:if="${project == null}">In the vault</th:block><th:block th:text="${(t.alias != null ? ', ' + t.alias : '') + (t.lastSavedAt != null ? ', saved ' + @fmt.ago(t.lastSavedAt) : '')}"></th:block></p></div>
     <div class="num end" th:text="${view.percent + '%'}">54%</div>
     <th:block th:if="${shown}"><th:block th:replace="~{parts :: play(${shown.id}, ${t.name})}"></th:block></th:block>
     <form class="plain" th:if="${ep and project.active and !t.locked}" method="post" th:action="@{/tracks/{id}/focus(id=${t.id})}"><input type="hidden" name="on" th:value="${!t.focused}"><button th:text="${t.focused ? 'Take out of focus' : 'Put in focus'}">Put in focus</button></form>
@@ -94,7 +94,7 @@
       <ul>
         <li class="todo" th:each="v, i : ${versions}">
           <a class="say-what" th:classappend="${v.id == shown.id} ? 'nm' : 'dim'" th:attr="aria-current=${v.id == shown.id ? 'true' : null}" th:href="@{/tracks/{id}(id=${t.id},version=${v.id})}" th:text="${v.fileName}">AB12.wav</a>
-          <span class="m" th:text="${@fmt.day(v.exportedAt)}"></span>
+          <span class="tag" th:if="${v.released}">Released</span><span class="m" th:text="${@fmt.day(v.exportedAt)}"></span>
           <button type="button" class="link v" th:if="${v.id != shown.id}" th:with="day=${@fmt.day(v.exportedAt)}" th:attr="data-compare=${v.id},data-with=${shown.id},aria-label=${'Compare with ' + v.fileName + ' of ' + day}">Compare</button>
           <form class="plain e" method="post" th:action="@{/tracks/{id}/versions/{v}/unassign(id=${t.id},v=${v.id})}"><button class="link" th:attr="aria-label=${v.fileName + ' is not this track'}">Not this track</button></form>
         </li>

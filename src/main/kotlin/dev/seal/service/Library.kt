@@ -1,6 +1,7 @@
 package dev.seal.service
 
 import dev.seal.domain.Images
+import dev.seal.domain.Mp3
 import dev.seal.domain.RuleBroken
 import dev.seal.domain.Wav
 import dev.seal.domain.WavShape
@@ -12,6 +13,8 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.io.path.extension
+import kotlin.io.path.nameWithoutExtension
 
 /** Seal's own folder: a copy of every exported version, and the covers. */
 @Service
@@ -61,6 +64,24 @@ class Library(
         return path.toString() to type
     }
 
+    /** Measures an end file where it is. */
+    fun shape(file: Path): WavShape =
+        if (file.extension.equals("mp3", ignoreCase = true)) {
+            Mp3.read(Files.readAllBytes(file))
+        } else {
+            Files.newInputStream(file).use(Wav::read)
+        }
+
+    /** The stored path of a small JPEG of a picture, or null when it can't be opened. Artwork is often 10 MB or more. */
+    fun keepSmall(
+        picture: Path,
+        at: LocalDateTime,
+    ): String? {
+        val small = runCatching { Pictures.small(picture) }.getOrNull() ?: return null
+        val path = store("covers", "${at.format(STAMP)}-${picture.nameWithoutExtension}.jpg") { Files.write(it, small) }
+        return path.toString()
+    }
+
     fun delete(path: String) {
         val file = Path.of(path).normalize()
         if (file.startsWith(settings.library())) Files.deleteIfExists(file)
@@ -104,8 +125,9 @@ class Library(
             .takeLast(MAX_NAME)
             .ifBlank { "upload" }
 
-    private companion object {
-        const val MAX_NAME = 120
-        val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+    companion object {
+        const val SMALL_TYPE = "image/jpeg"
+        private const val MAX_NAME = 120
+        private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
     }
 }

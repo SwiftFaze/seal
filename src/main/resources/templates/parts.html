@@ -16,7 +16,7 @@
 <canvas class="wave" th:fragment="wave(wave)" data-draw="wave" role="img" th:attr="aria-label=${wave != null ? 'Waveform' : 'No export'},data-wave=${wave?.outline},data-written=${wave?.written},data-version=${wave?.versionId},data-seconds=${wave?.seconds}"></canvas>
 
 <!-- A cover, or the place where one will be. -->
-<th:block th:fragment="cover(project, size)"><img th:if="${project.coverId}" class="cover" th:classappend="${size}" th:src="@{/covers/{id}(id=${project.coverId})}" th:alt="${'Cover of ' + project.name}"><div th:unless="${project.coverId}" class="cover none" th:classappend="${size}"><span class="dim" th:if="${size == ''}">No cover yet</span></div></th:block>
+<th:block th:fragment="cover(project, size)"><img th:if="${project.coverId}" class="cover" th:classappend="${size}" th:src="@{/covers/{id}(id=${project.coverId})}" th:alt="${'Cover of ' + project.name}"><div th:unless="${project.coverId}" class="cover none" th:classappend="${size}"><span class="dim" th:if="${size == ''}">No cover</span></div></th:block>
 
 <!-- Every track of a project in its own row. The canvas under the rows draws them on the project's stages. -->
 <div class="lanes" th:fragment="lanes(p, pick)" th:attr="data-stages=${p.stages},data-planned=${p.standing.pace.planned},data-live=${p.project.active},data-pick=${pick},data-order=${p.project.releasedAt == null ? '/projects/' + p.project.id + '/order' : null}">
@@ -28,7 +28,7 @@
     </div>
     <span></span>
     <div class="out">
-      <span class="m v"><span class="ink" th:text="${view.percent + '%'}">54%</span><br><th:block th:text="${view.latest != null or !p.project.active ? @fmt.ago(t.lastSavedAt) : 'no export'}"></th:block></span>
+      <span class="m v"><span class="ink" th:text="${view.percent + '%'}">54%</span><br><th:block th:text="${view.latest == null ? 'no export' : (p.project.releasedAt != null or t.lastSavedAt == null ? @fmt.length(view.latest.seconds) : @fmt.ago(t.lastSavedAt))}"></th:block></span>
       <span class="v"><th:block th:replace="~{parts :: playTrack(${view})}"></th:block></span>
       <th:block th:if="${p.project.releasedAt == null}">
         <button type="button" class="play e" data-move="-1" th:disabled="${i.first}" th:attr="aria-label=${'Move ' + t.name + ' up'}"><svg viewBox="0 0 14 14"><path d="M7 3l5 8H2z"/></svg></button>

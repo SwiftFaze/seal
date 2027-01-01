@@ -46,7 +46,8 @@ class FileController(
         @PathVariable id: Long,
     ): ResponseEntity<Resource> {
         val version = versions.find(id) ?: return ResponseEntity.notFound().build()
-        return serve(version.storedPath, "audio/wav")
+        val type = if (version.storedPath.endsWith(".mp3", ignoreCase = true)) "audio/mpeg" else "audio/wav"
+        return serve(version.storedPath, type)
     }
 
     @GetMapping("/covers/{id}")

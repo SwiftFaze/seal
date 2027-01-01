@@ -1,5 +1,7 @@
 package dev.seal.web
 
+import dev.seal.domain.Project
+import dev.seal.domain.ProjectKind
 import dev.seal.domain.Track
 import dev.seal.domain.Version
 import dev.seal.service.ProjectService
@@ -67,7 +69,7 @@ class VaultController(
         val at = date ?: view.latest?.exportedAt
         val label =
             when {
-                track.projectId != null -> "${projects.get(track.projectId).name}, ${view.percent}%"
+                track.projectId != null -> label(projects.get(track.projectId), view)
                 track.locked -> "Closed"
                 else -> null
             }
@@ -79,6 +81,15 @@ class VaultController(
             label = label,
             at = at,
         )
+    }
+
+    private fun label(
+        project: Project,
+        view: TrackView,
+    ) = when {
+        project.releasedAt == null -> "${project.name}, ${view.percent}%"
+        project.kind == ProjectKind.SINGLE -> "Released"
+        else -> "${project.name}, released"
     }
 
     private fun row(export: Version) =

@@ -17,6 +17,14 @@
       <ul th:if="${scan != null and !#lists.isEmpty(scan.problems)}"><li class="todo" th:each="p : ${scan.problems}" th:text="${p}"></li></ul>
       <form class="row" method="post" action="/scan"><button>Scan now</button></form>
     </section>
+    <section class="wide" th:if="${folders != null}">
+      <h2>Released music</h2>
+      <form method="post" action="/settings/releases">
+        <div class="line" th:each="r : ${releases}"><input class="alias" name="alias" aria-label="Alias" th:value="${r.alias}"><input name="folder" aria-label="Folder" th:value="${r.path}"></div>
+        <div class="line"><input class="alias" name="alias" aria-label="Alias" placeholder="Alias"><input name="folder" aria-label="Folder" placeholder="D:\Music\Released"></div>
+        <div class="row"><button>Save</button></div>
+      </form>
+    </section>
     <section th:if="${folders != null}">
       <h2>Reminders</h2>
       <form class="row" method="post" action="/settings/reminders"><input type="hidden" name="on" th:value="${!reminders}"><button th:text="${reminders ? 'Turn reminders off' : 'Turn reminders on'}"></button></form>

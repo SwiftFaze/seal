@@ -41,7 +41,7 @@ class ProjectPages(
         val all = store.all().map { views.project(service.standing(it)) }
         model.addAttribute("running", all.filter { it.project.active }.sortedBy { it.project.kind })
         model.addAttribute("parked", all.filter { it.project.parked })
-        model.addAttribute("released", all.filter { it.project.releasedAt != null })
+        model.addAttribute("released", all.filter { it.project.releasedAt != null }.sortedByDescending { it.project.releasedAt })
         model.addAttribute("vault", shelves.vault())
         return "projects"
     }
@@ -69,7 +69,7 @@ class ProjectPages(
     ): Long? {
         val out = project.releasedAt?.toLocalDate() ?: return null
         val first = view.tracks.mapNotNull { tracks.sessionDays(it.track.id).lastOrNull() }.minOrNull() ?: project.startedOn
-        return ChronoUnit.DAYS.between(first, out).takeIf { it >= 0 }
+        return ChronoUnit.DAYS.between(first, out).takeIf { it > 0 }
     }
 }
 

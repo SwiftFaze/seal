@@ -4,7 +4,6 @@ import dev.seal.domain.EventKind
 import dev.seal.domain.Matching
 import dev.seal.domain.TrackEvent
 import dev.seal.domain.Version
-import dev.seal.store.AgeStore
 import dev.seal.store.Export
 import dev.seal.store.Folder
 import dev.seal.store.TrackStore
@@ -26,6 +25,7 @@ data class ScanReport(
     val at: LocalDateTime,
     val newTracks: Int,
     val newVersions: Int,
+    val newReleases: Int,
     val problems: List<String>,
 )
 
@@ -36,8 +36,8 @@ class ScanService(
     private val ableton: AbletonFolders,
     private val tracks: TrackStore,
     private val versions: VersionStore,
-    private val ages: AgeStore,
     private val library: Library,
+    private val releases: ReleaseService,
     private val clock: Clock,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -58,8 +58,9 @@ class ScanService(
             val problems = mutableListOf<String>()
             val newTracks = attempt("Ableton projects", problems) { findTracks(folders) } ?: 0
             val newVersions = attempt("exports", problems) { findVersions(folders, problems) } ?: 0
+            val newReleases = attempt("releases", problems) { releases.find(problems) } ?: 0
             noticeReopened()
-            return ScanReport(LocalDateTime.now(clock), newTracks, newVersions, problems).also { latest = it }
+            return ScanReport(LocalDateTime.now(clock), newTracks, newVersions, newReleases, problems).also { latest = it }
         } finally {
             running.unlock()
         }
@@ -88,7 +89,7 @@ class ScanService(
             if (folder == null && project.saves.none { it >= since }) continue
             val trackId = folder?.trackId ?: add(project).also { added++ }
             tracks.addSaves(trackId, project.saves)
-            ages.folderMade(path, project.madeAt)
+            tracks.folderMade(path, project.madeAt)
         }
         return added
     }

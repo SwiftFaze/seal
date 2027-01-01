@@ -23,6 +23,8 @@ same cut-off early: once a track's stages are done you close it, and from then o
   that come too late go under *After release*.
 - **One EP and one single at a time**, and at most two EP tracks in focus. The vault lists every track, and
   the exports that belong to none yet.
+- **Released music.** Give each alias a folder in Settings. Every folder in it with a WAV or MP3 is a release: one track is a
+  single, more are an EP, and a picture is its cover. A numbered list in a `README.md` sets the order. Seal only reads there.
 - **Pace.** Where a steady pace would be today, and, after two weeks, the date you're really heading for.
 - **A Sunday check-in.** You commit to one thing, and on Sunday you answer for it, next to what your files say.
 

@@ -27,12 +27,14 @@ class VersionStore(
             storedPath = rs.getString("stored_path"),
             seconds = rs.getDouble("seconds"),
             peaks = rs.getString("peaks").split(',').mapNotNull { it.toIntOrNull() },
+            released = rs.getBoolean("released"),
         )
 
     fun find(id: Long): Version? = jdbc.list("SELECT * FROM versions WHERE id = ?", id, row = ::version).firstOrNull()
 
+    /** Newest first, but the end file of a released track before all others. */
     fun ofTrack(trackId: Long): List<Version> =
-        jdbc.list("SELECT * FROM versions WHERE track_id = ? ORDER BY exported_at DESC, id DESC", trackId, row = ::version)
+        jdbc.list("SELECT * FROM versions WHERE track_id = ? ORDER BY released DESC, exported_at DESC, id DESC", trackId, row = ::version)
 
     fun unsorted(): List<Version> =
         jdbc.list("SELECT * FROM versions WHERE track_id IS NULL AND dismissed = 0 ORDER BY exported_at DESC, id DESC", row = ::version)
@@ -61,8 +63,8 @@ class VersionStore(
         version: Version,
     ): Long =
         jdbc.insert(
-            "INSERT INTO versions (track_id, file_name, source_path, size, exported_at, stored_path, seconds, peaks) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
+            "INSERT INTO versions (track_id, file_name, source_path, size, exported_at, stored_path, seconds, peaks, released) " +
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id",
             version.trackId,
             export.fileName,
             export.path,
@@ -71,6 +73,7 @@ class VersionStore(
             version.storedPath,
             version.seconds,
             version.peaks.joinToString(","),
+            version.released,
         )
 
     /** Gives a version, and every unsorted one with the same file name, to a track. */

@@ -14,6 +14,7 @@ import dev.seal.store.VersionStore
 import org.springframework.format.annotation.DateTimeFormat
 import org.springframework.stereotype.Controller
 import org.springframework.ui.Model
+import org.springframework.util.MultiValueMap
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -102,6 +103,7 @@ class SettingsController(
     fun page(model: Model): String {
         model.addAttribute("folders", settings.folders())
         model.addAttribute("reminders", settings.reminders)
+        model.addAttribute("releases", settings.releases())
         model.addAttribute("scan", scan.last)
         model.addAttribute("defaultSince", LocalDate.now().withDayOfYear(1))
         return "settings"
@@ -120,6 +122,16 @@ class SettingsController(
         return "redirect:/settings"
     }
 
+    @PostMapping("/settings/releases")
+    fun releases(
+        @RequestParam form: MultiValueMap<String, String>,
+        redirect: RedirectAttributes,
+    ): String {
+        settings.chooseReleases(form["alias"].orEmpty().zip(form["folder"].orEmpty()))
+        redirect.addFlashAttribute("said", "Folders saved.")
+        return "redirect:/settings"
+    }
+
     @PostMapping("/settings/reminders")
     fun reminders(
         @RequestParam on: Boolean,
@@ -132,7 +144,8 @@ class SettingsController(
     fun scanNow(redirect: RedirectAttributes): String {
         if (settings.folders() == null) throw RuleBroken("Choose your folders first.")
         val report = scan.scan() ?: throw RuleBroken("A scan is already running.")
-        redirect.addFlashAttribute("said", "Found ${report.newTracks} new tracks and ${report.newVersions} new versions.")
+        val found = "${report.newTracks} new tracks, ${report.newVersions} new versions and ${report.newReleases} releases"
+        redirect.addFlashAttribute("said", "Found $found.")
         return "redirect:/settings"
     }
 }

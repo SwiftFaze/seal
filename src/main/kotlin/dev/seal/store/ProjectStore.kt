@@ -25,6 +25,7 @@ class ProjectStore(
             coverId = rs.id("cover_item_id"),
             parked = rs.getBoolean("parked"),
             releasedAt = rs.time("released_at"),
+            releasePath = rs.text("release_path"),
         )
 
     fun all(): List<Project> = jdbc.list("SELECT * FROM projects ORDER BY id DESC", row = ::project)
@@ -55,6 +56,14 @@ class ProjectStore(
             project.releasedAt,
             project.id,
         )
+    }
+
+    /** Where its end files are. */
+    fun setReleasePath(
+        id: Long,
+        path: String,
+    ) {
+        jdbc.run("UPDATE projects SET release_path = ? WHERE id = ?", path, id)
     }
 
     fun delete(id: Long) {

@@ -26,11 +26,4 @@ class AgeStore(
                     "ON w.track_id = t.id WHERE t.last_saved_at IS NOT NULL GROUP BY t.id",
             ) { it.getLong("id") to Age(it.time("made")!!, it.time("changed")!!) }
             .toMap()
-
-    fun folderMade(
-        path: String,
-        at: LocalDateTime,
-    ) {
-        jdbc.run("UPDATE track_folders SET created_at = ? WHERE path = ? AND created_at IS NULL", at, path)
-    }
 }

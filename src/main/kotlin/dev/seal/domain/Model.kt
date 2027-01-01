@@ -23,6 +23,8 @@ data class Project(
     val coverId: Long?,
     val parked: Boolean,
     val releasedAt: LocalDateTime?,
+    /** Where its end files are, once Seal has found them. */
+    val releasePath: String? = null,
 ) {
     val active: Boolean get() = !parked && releasedAt == null
 }
@@ -68,6 +70,8 @@ data class Version(
     val storedPath: String,
     val seconds: Double,
     val peaks: List<Int>,
+    /** The end file it came out with. */
+    val released: Boolean = false,
 )
 
 enum class NoteKind {

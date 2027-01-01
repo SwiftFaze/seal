@@ -136,6 +136,13 @@ class TrackStore(
         jdbc.run("UPDATE track_folders SET path = ? WHERE path = ?", to, from)
     }
 
+    fun folderMade(
+        path: String,
+        at: LocalDateTime,
+    ) {
+        jdbc.run("UPDATE track_folders SET created_at = ? WHERE path = ? AND created_at IS NULL", at, path)
+    }
+
     fun names(): List<TrackName> =
         jdbc.list("SELECT id AS track_id, name FROM tracks UNION SELECT track_id, name FROM track_folders") {
             TrackName(it.getLong("track_id"), it.getString("name"))
