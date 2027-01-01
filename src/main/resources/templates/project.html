@@ -16,7 +16,7 @@
         <form class="plain" th:if="${parked}" method="post" th:action="@{/projects/{id}/park(id=${p.id})}"><input type="hidden" name="parked" value="false"><button class="solid">Take it up again</button></form>
         <button type="button" th:if="${view.playable != ''}" th:classappend="${parked} ? '' : 'solid'" th:attr="data-queue=${view.playable}">Play</button>
         <button type="button" th:if="${!out}" data-open="edit-project">Edit</button>
-        <button type="button" th:if="${!out}" data-open="new-cover" th:text="${p.coverItemId != null ? 'Change cover' : 'Add cover'}">Add cover</button>
+        <button type="button" th:if="${!out}" data-open="new-cover" th:text="${p.coverId != null ? 'Change cover' : 'Add cover'}">Add cover</button>
       </div>
     </div>
   </div>
@@ -41,9 +41,8 @@
         <ul><th:block th:each="t : ${view.tracks}"><th:block th:each="n : ${t.next}"><th:block th:replace="~{parts :: note(${n}, ${!t.track.locked}, false)}"></th:block></th:block></th:block></ul>
         <p class="dim" th:if="${#lists.isEmpty(view.tracks) or #lists.isEmpty(view.tracks[0].next)}">No to-dos.</p></section>
     </th:block>
-    <th:block th:if="${!#lists.isEmpty(pinned)}"><section th:replace="~{parts :: pinned(${pinned})}"></section></th:block>
   </div>
-  <th:block th:if="${!out}"><th:block th:replace="~{parts :: projectDialogs(${view}, ${vault}, ${covers})}"></th:block></th:block>
+  <th:block th:if="${!out}"><th:block th:replace="~{parts :: projectDialogs(${view}, ${vault})}"></th:block></th:block>
 </th:block>
 </body>
 </html>

@@ -7,7 +7,6 @@ import dev.seal.service.Moment
 import dev.seal.service.NoteService
 import dev.seal.service.ProjectService
 import dev.seal.service.TrackService
-import dev.seal.store.BoardStore
 import dev.seal.store.NoteStore
 import dev.seal.store.TrackStore
 import dev.seal.store.VersionStore
@@ -29,20 +28,9 @@ class TrackController(
     private val tracks: TrackStore,
     private val versions: VersionStore,
     private val notes: NoteStore,
-    private val board: BoardStore,
     private val projects: ProjectService,
     private val views: Views,
 ) {
-    @GetMapping
-    fun all(model: Model): String {
-        val all = tracks.all()
-        val names = all.mapNotNull { it.projectId }.distinct().associateWith { projects.get(it) }
-        model.addAttribute("vault", all.filter { it.projectId == null }.map { views.track(it, service.kindOf(it)) })
-        model.addAttribute("placed", all.filter { it.projectId != null }.map { views.track(it, service.kindOf(it)) })
-        model.addAttribute("projects", names)
-        return "tracks"
-    }
-
     @PostMapping
     fun create(
         @RequestParam name: String,
@@ -65,7 +53,6 @@ class TrackController(
         model.addAttribute("shown", shown)
         model.addAttribute("wave", shown?.let { views.wave(track, it) })
         model.addAttribute("events", tracks.events(id))
-        model.addAttribute("pinned", board.all().filter { it.trackId == id })
         model.addAttribute("others", tracks.all().filter { it.id != id })
         model.addAttribute("openProjects", projects.active().map { it.project })
         model.addAttribute("days", views.lastDays(tracks.sessionDays(id)))

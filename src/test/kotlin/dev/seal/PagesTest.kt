@@ -1,7 +1,6 @@
 package dev.seal
 
 import dev.seal.domain.wav
-import dev.seal.store.BoardStore
 import dev.seal.store.VersionStore
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -25,9 +24,6 @@ import kotlin.test.assertTrue
 class PagesTest : SealTest() {
     @Autowired
     lateinit var versions: VersionStore
-
-    @Autowired
-    lateinit var board: BoardStore
 
     private val png = "\u0089PNG\r\n\u001a\nrest of it".toByteArray(Charsets.ISO_8859_1)
 
@@ -108,27 +104,6 @@ class PagesTest : SealTest() {
     }
 
     @Test
-    fun `the board holds links, images and sounds, and one can be the cover`() {
-        submit("/projects", "name" to "Record", "kind" to "EP", "alias" to "")
-        val ep = jdbc.sql("SELECT id FROM projects").query(Long::class.java).single()
-        assertNull(submit("/board/links", "url" to "https://youtu.be/abcdefghijk"))
-        assertNotNull(submit("/board/links", "url" to "javascript:alert(1)"))
-        assertNull(send("/board/files", "art.png", png, "pin" to "project-$ep"))
-        assertNull(send("/board/files", "loop.mp3", "ID3 and so on".toByteArray()))
-        assertNotNull(send("/board/files", "page.svg", "<svg/>".toByteArray()))
-        val art = board.all().single { it.title == "art" }
-        submit("/board/${art.id}/pin", "pin" to "project-$ep", "cover" to true)
-        assertContains(page("/"), "Use as cover")
-        assertNull(submit("/projects/$ep/cover", "itemId" to art.id))
-        assertContains(page("/"), "Cover of Record")
-        assertContains(page("/board"), "youtube-nocookie.com/embed/abcdefghijk")
-        mvc.perform(get("/board/${art.id}/file")).andExpect(header().string("Content-Type", "image/png"))
-        submit("/board/${art.id}/delete")
-        assertFalse(Files.exists(Path.of(assertNotNull(art.storedPath))))
-        assertFalse(page("/").contains("Cover of Record"))
-    }
-
-    @Test
     fun `sections and details of a track can change`() {
         val id = trackWithExport()
         submit("/tracks/$id/sections", "name" to "Drop 3")
@@ -142,6 +117,24 @@ class PagesTest : SealTest() {
         submit("/tracks/$id/project", "projectId" to jdbc.sql("SELECT id FROM projects").query(Long::class.java).single())
         assertContains(page("/"), "Night Bus")
         assertNotNull(submit("/tracks/$id/merge", "into" to id))
+    }
+
+    @Test
+    fun `the vault sorts by age and shows exports without a track`() {
+        // "Old" was begun first and saved last.
+        liveSet("Old", clock.time.minusDays(1), listOf("2026-02-01 120000"))
+        liveSet("Young", clock.time.minusDays(5))
+        export("mystery.wav", clock.time.minusDays(3))
+        scan.scan()
+        val names = { path: String -> Regex("class=\"name\"[^>]*>([^<]+)<").findAll(page(path)).map { it.groupValues[1] }.toList() }
+        assertEquals(listOf("Old", "mystery.wav", "Young"), names("/tracks"))
+        assertEquals(listOf("mystery.wav", "Young", "Old"), names("/tracks?sort=CREATED"))
+        val stray = versions.unsorted().single().id
+        assertContains(page("/tracks"), "No project")
+        assertContains(page("/tracks"), "/unsorted#export-$stray")
+        assertContains(page("/unsorted"), "id=\"export-$stray\"")
+        submit("/versions/$stray/dismiss")
+        assertFalse(page("/tracks").contains("mystery.wav"))
     }
 
     @Test
@@ -171,11 +164,17 @@ class PagesTest : SealTest() {
         submit("/projects", "name" to "Song", "kind" to "SINGLE")
         val id = jdbc.sql("SELECT id FROM projects").query(Long::class.java).single()
         assertContains(assertNotNull(send("/projects/$id/cover-file", "loop.mp3", "ID3 and so on".toByteArray())), "has to be an image")
-        assertTrue(board.all().isEmpty())
         assertNull(send("/projects/$id/cover-file", "art.png", png))
         assertContains(page("/projects/$id"), "Change cover")
         assertNull(send("/projects/$id/describe", "new.png", png, "name" to "Song", "alias" to "", "deadline" to "2027-05-01"))
-        assertContains(page("/projects/$id"), "/board/${board.all().first().id}/file")
+        // Only the new one is left, in the database and on disk.
+        val cover = jdbc.sql("SELECT id FROM board_items").query(Long::class.java).single()
+        assertContains(page("/projects/$id"), "/covers/$cover")
+        mvc.perform(get("/covers/$cover")).andExpect(header().string("Content-Type", "image/png"))
+        assertEquals(1, Files.list(library.resolve("covers")).use { it.count() })
+        submit("/projects/$id/delete")
+        mvc.perform(get("/covers/$cover")).andExpect(status().isNotFound)
+        assertEquals(0, Files.list(library.resolve("covers")).use { it.count() })
     }
 
     @Test

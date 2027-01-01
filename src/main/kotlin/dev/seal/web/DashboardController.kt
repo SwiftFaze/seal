@@ -43,10 +43,6 @@ class DashboardController(
         model.addAttribute("vault", vault)
         model.addAttribute("reopened", nudges.situation().reopened)
         model.addAttribute("problems", scan.last?.problems.orEmpty())
-        active.firstOrNull()?.let {
-            model.addAttribute("pinned", shelves.pinned(it))
-            model.addAttribute("covers", shelves.covers(it))
-        }
         if (active.isEmpty()) model.addAttribute("recent", vault.take(RECENT).map { views.track(it, ProjectKind.SINGLE) })
         addCheckIn(model, active)
         return "dashboard"

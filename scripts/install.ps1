@@ -36,7 +36,8 @@ if ($major -lt 21) { throw "Seal needs JDK 21 or newer; $java is version $major.
 $repo = Split-Path $PSScriptRoot
 Push-Location $repo
 try {
-    & .\mvnw.cmd -B -q package -DskipTests
+    # Clean, or what was deleted from the source since the last build would be installed again.
+    & .\mvnw.cmd -B -q clean package -DskipTests
     if ($LASTEXITCODE -ne 0) { throw 'The build failed.' }
 } finally { Pop-Location }
 

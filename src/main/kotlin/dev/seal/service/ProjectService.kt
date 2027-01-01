@@ -1,6 +1,5 @@
 package dev.seal.service
 
-import dev.seal.domain.BoardKind
 import dev.seal.domain.DayPercent
 import dev.seal.domain.Pace
 import dev.seal.domain.Progress
@@ -9,7 +8,6 @@ import dev.seal.domain.ProjectKind
 import dev.seal.domain.RuleBroken
 import dev.seal.domain.Stage
 import dev.seal.domain.Track
-import dev.seal.store.BoardStore
 import dev.seal.store.ProjectStore
 import dev.seal.store.SectionStore
 import dev.seal.store.TrackStore
@@ -41,7 +39,6 @@ class ProjectService(
     private val projects: ProjectStore,
     private val tracks: TrackStore,
     private val sections: SectionStore,
-    private val board: BoardStore,
     private val trackService: TrackService,
     private val clock: Clock,
 ) {
@@ -166,14 +163,10 @@ class ProjectService(
         done: Boolean,
     ) = projects.update(unreleased(id).copy(artworkDone = done))
 
-    @Transactional
-    fun chooseCover(
+    fun setCover(
         id: Long,
-        itemId: Long,
-    ) {
-        val item = board.find(itemId)?.takeIf { it.kind == BoardKind.IMAGE } ?: throw RuleBroken("Choose an image from the board.")
-        projects.update(unreleased(id).copy(coverItemId = item.id))
-    }
+        coverId: Long,
+    ) = projects.update(unreleased(id).copy(coverId = coverId))
 
     @Transactional
     fun park(

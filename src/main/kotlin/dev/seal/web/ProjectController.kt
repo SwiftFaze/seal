@@ -3,8 +3,7 @@ package dev.seal.web
 import dev.seal.domain.NoteKind
 import dev.seal.domain.Project
 import dev.seal.domain.ProjectKind
-import dev.seal.domain.RuleBroken
-import dev.seal.service.BoardService
+import dev.seal.service.CoverService
 import dev.seal.service.Plan
 import dev.seal.service.ProjectService
 import dev.seal.store.NoteStore
@@ -57,8 +56,6 @@ class ProjectPages(
         val view = views.project(service.standing(project))
         model.addAttribute("view", view)
         model.addAttribute("vault", shelves.vault())
-        model.addAttribute("pinned", shelves.pinned(view))
-        model.addAttribute("covers", shelves.covers(view))
         model.addAttribute("ideas", view.tracks.flatMap { notes.ofTrack(it.track.id) }.filter { it.kind == NoteKind.AFTER_RELEASE })
         model.addAttribute("exports", view.tracks.sumOf { versions.ofTrack(it.track.id).size })
         model.addAttribute("daysTaken", daysTaken(project, view))
@@ -80,7 +77,7 @@ class ProjectPages(
 @RequestMapping("/projects")
 class ProjectController(
     private val service: ProjectService,
-    private val board: BoardService,
+    private val covers: CoverService,
 ) {
     @PostMapping
     fun create(
@@ -106,7 +103,7 @@ class ProjectController(
         request: HttpServletRequest,
     ): String {
         service.describe(id, name, alias, deadline)
-        if (file != null && !file.isEmpty) service.chooseCover(id, board.addCover(file, id))
+        if (file != null && !file.isEmpty) covers.replace(id, file)
         return request.back("/projects/$id")
     }
 
@@ -161,25 +158,13 @@ class ProjectController(
         return request.back("/projects/$id")
     }
 
-    @PostMapping("/{id}/cover")
-    fun cover(
-        @PathVariable id: Long,
-        @RequestParam itemId: Long,
-        request: HttpServletRequest,
-    ): String {
-        service.chooseCover(id, itemId)
-        return request.back("/projects/$id")
-    }
-
-    /** A cover straight from a file; it lands on the board as well. */
     @PostMapping("/{id}/cover-file")
     fun coverFile(
         @PathVariable id: Long,
         @RequestParam file: MultipartFile,
         request: HttpServletRequest,
     ): String {
-        if (service.get(id).releasedAt != null) throw RuleBroken("It's released. Its cover stays as it is.")
-        service.chooseCover(id, board.addCover(file, id))
+        covers.replace(id, file)
         return request.back("/projects/$id")
     }
 
@@ -208,7 +193,9 @@ class ProjectController(
     fun delete(
         @PathVariable id: Long,
     ): String {
+        val cover = service.get(id).coverId
         service.delete(id)
+        cover?.let(covers::delete)
         return "redirect:/projects"
     }
 }

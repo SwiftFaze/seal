@@ -16,7 +16,7 @@
 <canvas class="wave" th:fragment="wave(wave)" data-draw="wave" role="img" th:attr="aria-label=${wave != null ? 'Waveform' : 'No export'},data-wave=${wave?.outline},data-written=${wave?.written},data-version=${wave?.versionId},data-seconds=${wave?.seconds}"></canvas>
 
 <!-- A cover, or the place where one will be. -->
-<th:block th:fragment="cover(project, size)"><img th:if="${project.coverItemId}" class="cover" th:classappend="${size}" th:src="@{/board/{id}/file(id=${project.coverItemId})}" th:alt="${'Cover of ' + project.name}"><div th:unless="${project.coverItemId}" class="cover none" th:classappend="${size}"><span class="dim" th:if="${size == ''}">No cover yet</span></div></th:block>
+<th:block th:fragment="cover(project, size)"><img th:if="${project.coverId}" class="cover" th:classappend="${size}" th:src="@{/covers/{id}(id=${project.coverId})}" th:alt="${'Cover of ' + project.name}"><div th:unless="${project.coverId}" class="cover none" th:classappend="${size}"><span class="dim" th:if="${size == ''}">No cover yet</span></div></th:block>
 
 <!-- Every track of a project in its own row. The canvas under the rows draws them on the project's stages. -->
 <div class="lanes" th:fragment="lanes(p, pick)" th:attr="data-stages=${p.stages},data-planned=${p.standing.pace.planned},data-live=${p.project.active},data-pick=${pick},data-order=${p.project.releasedAt == null ? '/projects/' + p.project.id + '/order' : null}">
@@ -56,18 +56,6 @@
   <div class="row" th:if="${p.ready}"><button type="button" class="solid" data-open="release-project" th:text="${'Release ' + p.project.name}">Release</button></div>
 </section>
 
-<!-- What is pinned to a project or a track on the board. -->
-<section class="pinned" th:fragment="pinned(items)">
-  <h2>From the board</h2>
-  <div class="tiles small">
-    <figure th:each="item : ${items}">
-      <img th:if="${item.kind.name() == 'IMAGE'}" th:src="@{/board/{id}/file(id=${item.id})}" th:alt="${item.title}" loading="lazy">
-      <audio th:if="${item.kind.name() == 'AUDIO'}" controls preload="none" th:src="@{/board/{id}/file(id=${item.id})}"></audio>
-      <figcaption><a href="/board" th:text="${item.title}"></a></figcaption>
-    </figure>
-  </div>
-</section>
-
 <!-- One written line. "ticks" is whether it can be ticked, "here" whether this is its track's own page. -->
 <li class="todo" th:fragment="note(note, ticks, here)" th:classappend="${note.done} ? 'done'" th:attr="data-note=${note.id},data-at=${note.atSeconds},data-pin=${here and note.kind.name() == 'TODO' and note.atSeconds != null ? 'true' : null}">
   <form class="plain" th:if="${ticks}" method="post" th:action="@{/tracks/{t}/notes/{n}/done(t=${note.trackId},n=${note.id})}"><input type="hidden" name="done" th:value="${!note.done}"><button class="tick" th:attr="aria-pressed=${note.done},aria-label=${'Done: ' + note.body}"></button></form>
@@ -82,13 +70,6 @@
     <form class="plain" method="post" th:action="@{/tracks/{t}/notes/{n}/delete(t=${note.trackId},n=${note.id})}"><button class="link" th:attr="aria-label=${'Delete: ' + note.body}">Delete</button></form>
   </span>
 </li>
-
-<!-- What a board item can be pinned to; "pin" is the current choice. -->
-<th:block th:fragment="pins(pin)">
-  <option value="">Nothing</option>
-  <option th:each="o : ${openProjects}" th:value="${'project-' + o.id}" th:text="${o.name}" th:selected="${pin == 'project-' + o.id}"></option>
-  <option th:each="t : ${tracks}" th:value="${'track-' + t.id}" th:text="${t.name}" th:selected="${pin == 'track-' + t.id}"></option>
-</th:block>
 
 <!-- Dialogs, all alike. The main button comes first in the form, so Enter uses it. -->
 <dialog th:fragment="newProject(vault)" id="new-project" aria-labelledby="new-project-title">
@@ -105,7 +86,7 @@
   </form>
 </dialog>
 
-<th:block th:fragment="projectDialogs(p, vault, covers)">
+<th:block th:fragment="projectDialogs(p, vault)">
   <dialog id="edit-project" aria-labelledby="edit-project-title">
     <form method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/projects/{id}/describe(id=${p.project.id})}">
       <h2 id="edit-project-title" th:text="${'Edit ' + p.project.name}">Edit EP</h2>
@@ -116,7 +97,6 @@
       <p class="problem" role="alert" hidden></p>
       <div class="row dfoot"><button class="solid">Save</button><button type="button" data-close>Cancel</button></div>
     </form>
-    <th:block th:replace="~{parts :: covers(${p}, ${covers})}"></th:block>
     <form class="row dx" th:if="${!p.project.parked}" method="post" th:action="@{/projects/{id}/park(id=${p.project.id})}"><input type="hidden" name="parked" value="true"><button class="link">Park it</button><span class="dim">Clears its place. Tracks stay on it.</span></form>
     <form class="row dx" method="post" th:action="@{/projects/{id}/delete(id=${p.project.id})}" data-confirm="Delete this project? Its tracks, notes and versions stay, back in the vault."><button class="link">Delete it</button><span class="dim">Its tracks go back to the vault.</span></form>
   </dialog>
@@ -125,11 +105,9 @@
     <form method="post" enctype="multipart/form-data" hx-encoding="multipart/form-data" th:action="@{/projects/{id}/cover-file(id=${p.project.id})}">
       <h2 id="new-cover-title">Cover</h2>
       <label>Image<input type="file" name="file" required accept="image/png,image/jpeg,image/gif,image/webp" autofocus></label>
-      <p class="dim">You can also mark an image on the board as the cover.</p>
       <p class="problem" role="alert" hidden></p>
       <div class="row dfoot"><button class="solid">Use it</button><button type="button" data-close>Cancel</button></div>
     </form>
-    <th:block th:replace="~{parts :: covers(${p}, ${covers})}"></th:block>
   </dialog>
 
   <dialog id="add-track" aria-labelledby="add-track-title">
@@ -151,11 +129,6 @@
     </form>
   </dialog>
 </th:block>
-
-<!-- Images from the board that could be the cover. -->
-<div class="dx covers" th:fragment="covers(p, covers)" th:if="${!#lists.isEmpty(covers)}">
-  <form class="plain" th:each="item : ${covers}" method="post" th:action="@{/projects/{id}/cover(id=${p.project.id})}"><input type="hidden" name="itemId" th:value="${item.id}"><button class="pic" th:attr="aria-label=${'Use as cover: ' + item.title}"><img th:src="@{/board/{id}/file(id=${item.id})}" alt=""></button></form>
-</div>
 
 <dialog th:fragment="reopen(track)" th:id="${'reopen-' + track.id}" th:attr="aria-labelledby=${'reopen-title-' + track.id}">
   <form method="post" th:action="@{/tracks/{id}/unlock(id=${track.id})}">

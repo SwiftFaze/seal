@@ -371,11 +371,14 @@
 
   function arrive() {
     if (path !== window.location.pathname) {
+      sought = '';
       path = window.location.pathname;
       view.note = null;
       view.marks = null;
     }
+    showExport();
     view.moment = null;
+    if ($('find') && sought) { $('find').value = sought; find(sought); }
     if (view.marks) setMarks(null);
     var movable = document.querySelectorAll('.lanes[data-order] .lane');
     movable.forEach(function (lane) { lane.draggable = document.body.classList.contains('editing'); });
@@ -385,6 +388,14 @@
     pickNote(view.note);
     fade();
     draw();
+  }
+  /** The export a vault row led to. The browser doesn't mark it itself when htmx changes the page. */
+  function showExport() {
+    var row = window.location.hash.indexOf('#export-') === 0 && $(window.location.hash.slice(1));
+    if (!row) return;
+    row.classList.add('found');
+    row.scrollIntoView({ block: 'center' });
+    window.history.replaceState(window.history.state, '', window.location.pathname);
   }
   var wanted = null;          // the to-do to show once its track's page is there
 
@@ -494,8 +505,6 @@
       playButton(data.play);
     } else if (data.move) {
       move(button.closest('.lane'), Number(data.move));
-    } else if (data.embed) {
-      embed(button);
     } else if (data.moment) {
       goToNote(data.moment);
     } else if (button.id === 'ring' && ring()) {
@@ -538,9 +547,15 @@
   });
 
   // The vault's search also finds tracks that are on a project.
+  var sought = '';            // kept while the vault is sorted another way
+
   document.addEventListener('input', function (event) {
-    if (event.target.id !== 'find') return;
-    var words = event.target.value.trim().toLowerCase();
+    if (event.target.id === 'find') find(event.target.value);
+  });
+
+  function find(text) {
+    sought = text;
+    var words = text.trim().toLowerCase();
     document.querySelectorAll('[data-found]').forEach(function (group) {
       var found = 0;
       group.querySelectorAll('.vr').forEach(function (row) {
@@ -555,7 +570,7 @@
       if (group.dataset.found === 'searching') group.hidden = !words || !found;
     });
     drawing.draw();
-  });
+  }
 
   function playButton(id) {
     var here = ring();
@@ -572,16 +587,6 @@
     if (!neighbour || !neighbour.classList.contains('lane')) return;
     list.insertBefore(row, by < 0 ? neighbour : neighbour.nextSibling);
     sendOrder(list);
-  }
-
-  function embed(button) {
-    var frame = document.createElement('iframe');
-    frame.src = button.dataset.embed;
-    frame.title = button.dataset.title;
-    frame.allow = 'encrypted-media; fullscreen; picture-in-picture';
-    // YouTube refuses to play for a page that sends no referrer at all.
-    frame.referrerPolicy = 'strict-origin-when-cross-origin';
-    button.replaceWith(frame);
   }
 
   // htmx reads a boosted link's address once, but this one changes with what plays, so it asks for the page itself.
@@ -620,7 +625,7 @@
       } else if (info[shownId()]) {
         seek(Math.min(info[shownId()].seconds, Math.max(0, live().currentTime + by)));
       }
-    } else if (event.key === ' ' && playing && !event.target.closest('input, textarea, select, button, summary, a, iframe')) {
+    } else if (event.key === ' ' && playing && !event.target.closest('input, textarea, select, button, summary, a')) {
       event.preventDefault();
       toggle();
     } else if (event.key === 'Escape' && ring() && !document.querySelector('dialog[open]')) {

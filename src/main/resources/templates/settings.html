@@ -6,7 +6,7 @@
   <form class="set" method="post" action="/settings/folders">
     <label>Ableton projects<input name="projects" required th:value="${folders?.projects}" placeholder="D:\Music\Ableton Projects"><span class="dim">Seal reads the names and dates of your sets here. It never opens or changes them.</span></label>
     <label>Exports<input name="exports" required th:value="${folders?.exports}" placeholder="D:\Music\Exports"><span class="dim">Where you export WAVs. Each new one is copied and becomes a version of its track.</span></label>
-    <label>Seal's own folder<input name="library" required th:value="${folders?.library}" placeholder="D:\Music\Seal"><span class="dim">Copies of every version, the board, and a daily copy of the database. Expect 30 to 90 MB for each export. It's not a backup if it's on the same drive as your music.</span></label>
+    <label>Seal's own folder<input name="library" required th:value="${folders?.library}" placeholder="D:\Music\Seal"><span class="dim">Copies of every version, covers, and a daily copy of the database. Expect 30 to 90 MB for each export. It's not a backup if it's on the same drive as your music.</span></label>
     <label>Look back to<input type="date" name="since" required th:value="${folders != null ? folders.since : defaultSince}"><span class="dim">Sets and exports older than this are left alone.</span></label>
     <div class="row"><button class="solid">Save folders</button></div>
   </form>

@@ -4,20 +4,24 @@
 <th:block th:fragment="content">
   <div class="top"><div><h1>Unsorted</h1><p class="dim" th:if="${!#lists.isEmpty(strays)}">Seal couldn't tell which track these exports belong to. Sort one, and the next export with that name follows it.</p></div></div>
   <section class="rows" th:if="${!#lists.isEmpty(strays)}">
-    <div class="vr stray" th:each="v : ${strays}">
-      <span class="name" th:text="${v.fileName}">take3.wav</span>
+    <div class="vr stray" th:each="v : ${strays}" th:id="${'export-' + v.id}">
+      <span class="name" th:title="${v.fileName}" th:text="${v.fileName}">take3.wav</span>
       <canvas th:replace="~{parts :: wave(${v.wave})}"></canvas>
       <span class="m"><th:block th:text="${@fmt.length(v.wave.seconds)}"></th:block><br><th:block th:text="${@fmt.day(v.exportedAt)}"></th:block></span>
       <button th:replace="~{parts :: play(${v.id}, ${v.fileName})}"></button>
       <div class="row wide">
         <form class="row plain" method="post" th:action="@{/versions/{id}/assign(id=${v.id})}">
-          <select name="trackId" required th:attr="aria-label=${'Track for ' + v.fileName}"><option value="">Which track?</option><option th:each="t : ${tracks}" th:value="${t.id}" th:text="${t.name}"></option></select>
+          <div class="picker"><input type="hidden" name="trackId"><input type="text" role="combobox" required placeholder="Which track?" autocomplete="off" spellcheck="false" aria-autocomplete="list" aria-expanded="false" aria-controls="track-choices" th:attr="aria-label=${'Track for ' + v.fileName}"></div>
           <button class="solid">Put it there</button>
         </form>
         <form class="plain" method="post" th:action="@{/versions/{id}/new-track(id=${v.id})}"><button>New track</button></form>
         <form class="plain" method="post" th:action="@{/versions/{id}/dismiss(id=${v.id})}"><button class="link">Hide</button></form>
       </div>
     </div>
+    <ul id="track-choices" class="choices" role="listbox" aria-label="Tracks" hidden>
+      <li th:each="t : ${tracks}" role="option" aria-selected="false" th:id="${'choice-' + t.id}" th:attr="data-value=${t.id},data-name=${t.name},data-words=${t.name + ' ' + (t.alias ?: '')}"><span th:text="${t.name}">AB12</span><span class="m" th:text="${@fmt.ago(t.lastSavedAt)}">today</span></li>
+      <li class="dim" data-none role="presentation" hidden>No track by that name.</li>
+    </ul>
   </section>
   <p class="dim" th:if="${#lists.isEmpty(strays)}">Nothing left to sort. Every export has its track.</p>
 </th:block>

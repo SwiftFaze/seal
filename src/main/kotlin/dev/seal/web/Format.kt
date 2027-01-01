@@ -30,7 +30,8 @@ class Format(
             0L -> "today"
             1L -> "yesterday"
             in 2L..<TWO_MONTHS -> "$days days ago"
-            else -> "${days / MONTH} months ago"
+            in TWO_MONTHS..<TWO_YEARS -> "${days / MONTH} months ago"
+            else -> "${days / YEAR} years ago"
         }
     }
 
@@ -43,6 +44,8 @@ class Format(
         const val MINUTE = 60
         const val MONTH = 30L
         const val TWO_MONTHS = 60L
+        const val YEAR = 365L
+        const val TWO_YEARS = 2 * YEAR
         val SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
         val LONG: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
         val HOUR: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ENGLISH)

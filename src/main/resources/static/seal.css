@@ -259,6 +259,12 @@ main { max-width: 1500px; margin: auto; padding: 20px 24px 110px; }
 .vr.pick:hover { background: var(--sunk); }
 .pc { font: 400 16px var(--mono); text-align: right; }
 #find { width: min(420px, 100%); background: var(--sunk); }
+.what { min-width: 0; }
+.what .name { display: block; white-space: nowrap; }
+.sorts { display: flex; }
+.sorts .btn + .btn { margin-left: -1px; }
+.sorts [aria-current] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+.stray.found { background: var(--sunk); }
 
 /* ---- A project's own page --------------------------------------------------------------- */
 
@@ -304,18 +310,22 @@ main { max-width: 1500px; margin: auto; padding: 20px 24px 110px; }
 .wk i.w { height: 22px; background: var(--ink); }
 .foot .ends { padding: 6px 0; }
 
-/* ---- Board and settings ----------------------------------------------------------------- */
+/* ---- Choosing a track by typing ---------------------------------------------------------- */
 
-.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 24px; padding-top: 8px; }
-.tiles.small { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 14px; }
-.tiles img, .tiles .ph, .tiles iframe { display: block; width: 100%; height: 270px; border: 1px solid var(--line); background: var(--sunk); object-fit: cover; }
-.tiles.small img { height: 130px; }
-.tiles .ph { display: grid; place-items: center; padding: 16px; }
-.tiles .ph iframe { height: 100%; border: 0; }
-.tiles .ph:has(iframe) { padding: 0; }
-.tiles audio { width: 100%; }
-.tiles figcaption { padding-top: 8px; overflow-wrap: anywhere; }
-.pinning { display: grid; gap: 10px; padding: 10px 0; }
+.picker { position: relative; width: 210px; }
+.picker input { width: 100%; background: var(--sunk); }
+.choices { position: absolute; z-index: 5; top: calc(100% - 1px); left: 0; width: 300px; max-width: 86vw; max-height: 320px; overflow-y: auto; border: 1px solid var(--strong); background: var(--ground); }
+.choices.up { top: auto; bottom: calc(100% - 1px); }
+.choices li { display: flex; justify-content: space-between; gap: 14px; padding: 8px 14px; cursor: pointer; }
+.choices li span:first-child { overflow-wrap: anywhere; }
+.choices li .m { flex: none; line-height: 22px; }
+.choices li:hover { background: var(--sunk); }
+.choices li[aria-selected="true"] { background: var(--ink); color: var(--ground); }
+.choices li[aria-selected="true"] .m { color: inherit; }
+.choices [data-none] { cursor: default; }
+
+/* ---- Settings --------------------------------------------------------------------------- */
+
 .set { display: grid; gap: 18px; max-width: 640px; }
 .set input { background: var(--sunk); }
 
@@ -335,10 +345,6 @@ dialog .row { padding-top: 6px; }
 .dfoot { flex-direction: row-reverse; justify-content: flex-start; }
 .dx { margin-top: 14px; border-top: 1px solid var(--line); }
 form.dx:not(.row) { padding-top: 14px; }
-.covers { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; }
-.pic { width: 76px; height: 76px; padding: 0; }
-.pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-
 /* Editing brings out the controls marked "e" and puts away the ones marked "v". */
 body:not(.editing) .e, body.editing .v { display: none !important; }
 

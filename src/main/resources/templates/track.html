@@ -122,7 +122,6 @@
         <li class="todo" th:each="e : ${events}"><span class="say-what"><th:block th:text="${e.kind.label}"></th:block><span class="dim" th:if="${e.reason}" th:text="${': ' + e.reason}"></span></span><span class="m" th:text="${@fmt.day(e.at)}"></span></li>
       </ul>
     </section>
-    <th:block th:if="${!#lists.isEmpty(pinned)}"><section th:replace="~{parts :: pinned(${pinned})}"></section></th:block>
   </div>
 
   <dialog id="edit-track" aria-labelledby="edit-track-title">

@@ -22,7 +22,7 @@ class ProjectStore(
             deadline = rs.day("deadline")!!,
             orderDone = rs.getBoolean("order_done"),
             artworkDone = rs.getBoolean("artwork_done"),
-            coverItemId = rs.id("cover_item_id"),
+            coverId = rs.id("cover_item_id"),
             parked = rs.getBoolean("parked"),
             releasedAt = rs.time("released_at"),
         )
@@ -50,7 +50,7 @@ class ProjectStore(
             project.deadline,
             project.orderDone,
             project.artworkDone,
-            project.coverItemId,
+            project.coverId,
             project.parked,
             project.releasedAt,
             project.id,

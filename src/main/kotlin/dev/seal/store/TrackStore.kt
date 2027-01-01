@@ -196,7 +196,7 @@ class TrackStore(
     ) {
         jdbc.run("UPDATE track_folders SET track_id = ? WHERE track_id = ?", into, from)
         jdbc.run("INSERT OR IGNORE INTO saves (track_id, saved_at) SELECT ?, saved_at FROM saves WHERE track_id = ?", into, from)
-        listOf("versions", "notes", "track_events", "board_items", "commitments").forEach {
+        listOf("versions", "notes", "track_events", "commitments").forEach {
             jdbc.run("UPDATE $it SET track_id = ? WHERE track_id = ?", into, from)
         }
         delete(from)

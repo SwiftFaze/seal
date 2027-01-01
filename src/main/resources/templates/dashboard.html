@@ -143,9 +143,8 @@
         <ul><li class="todo" th:each="c : ${history}"><span class="say-what" th:text="${c.body}"></span><span class="m end" th:text="${c.outcome.label + ', ' + @fmt.day(c.dueOn)}"></span></li></ul>
       </section>
       </th:block>
-      <th:block th:if="${!#lists.isEmpty(pinned)}"><section th:replace="~{parts :: pinned(${pinned})}"></section></th:block>
     </div>
-    <th:block th:replace="~{parts :: projectDialogs(${main}, ${vault}, ${covers})}"></th:block>
+    <th:block th:replace="~{parts :: projectDialogs(${main}, ${vault})}"></th:block>
   </th:block>
   <dialog th:replace="~{parts :: newProject(${vault})}"></dialog>
 </th:block>

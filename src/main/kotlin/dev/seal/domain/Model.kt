@@ -20,7 +20,7 @@ data class Project(
     val deadline: LocalDate,
     val orderDone: Boolean,
     val artworkDone: Boolean,
-    val coverItemId: Long?,
+    val coverId: Long?,
     val parked: Boolean,
     val releasedAt: LocalDateTime?,
 ) {
@@ -126,22 +126,11 @@ data class Commitment(
     val outcome: Outcome?,
 )
 
-enum class BoardKind {
-    IMAGE,
-    AUDIO,
-    LINK,
-}
-
-data class BoardItem(
+/** The image of a project, copied into Seal's library. */
+data class Cover(
     val id: Long,
-    val kind: BoardKind,
-    val title: String,
-    val url: String?,
-    val storedPath: String?,
-    val mediaType: String?,
-    val cover: Boolean,
-    val trackId: Long?,
-    val projectId: Long?,
+    val path: String,
+    val mediaType: String,
 )
 
 /** A rule of Seal said no; [message] is shown to the user as is. */
