@@ -21,8 +21,8 @@ same cut-off early: once a track's stages are done you close it, and from then o
   notes, and adding projects, and tracks don't need it.
 - **Closing.** Reopening a closed track takes a written reason, and Seal asks when you save one in Live anyway. Ideas
   that come too late go under *After release*.
-- **One EP and one single at a time**, and at most two EP tracks in focus. The vault lists every track, and nothing there
-  nags you, and where exports that belong to no track yet show up too.
+- **One EP and one single at a time**, and at most two EP tracks in focus. The vault lists every track, and
+  the exports that belong to none yet.
 - **Pace.** Where a steady pace would be today, and, after two weeks, the date you're really heading for.
 - **A Sunday check-in.** You commit to one thing, and on Sunday you answer for it, next to what your files say.
 
