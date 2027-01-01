@@ -109,8 +109,8 @@
     </section>
     <section>
       <h2>History</h2>
-      <p class="dim" th:with="worked=${#lists.size(days.?[#this])}" th:text="${(inLive >= 60 ? @fmt.duration(inLive) + ' in Live, ' : '') + @fmt.count(worked, 'day') + ' in the last two months'}"></p>
-      <div class="wk" role="img" aria-label="Days worked on, oldest first"><i th:each="d : ${days}" th:classappend="${d} ? 'w'"></i></div>
+      <p class="dim" th:with="worked=${#lists.size(days.?[level == 'w'])}" th:text="${(inLive >= 60 ? @fmt.duration(inLive) + ' in Live, ' : '') + @fmt.count(worked, 'day') + ' in the last two months'}"></p>
+      <div class="wk" role="img" aria-label="Days worked on, oldest first"><i th:each="d : ${days}" th:class="${d.level}" th:attr="data-tip=${d.tip}"></i></div>
       <div class="row m ends"><span>two months ago</span><span class="end">today</span></div>
       <ul th:if="${!#lists.isEmpty(events)}">
         <li class="todo" th:each="e : ${events}"><span class="say-what"><th:block th:text="${e.kind.label}"></th:block><span class="dim" th:if="${e.reason}" th:text="${': ' + e.reason}"></span></span><span class="m" th:text="${@fmt.day(e.at)}"></span></li>

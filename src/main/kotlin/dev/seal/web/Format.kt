@@ -5,6 +5,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -21,6 +22,8 @@ class Format(
     fun day(day: LocalDate): String = day.format(if (day.year == LocalDate.now(clock).year) SHORT else LONG)
 
     fun day(time: LocalDateTime): String = day(time.toLocalDate())
+
+    fun weekday(day: LocalDate): String = "${day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)} ${day(day)}"
 
     fun time(time: LocalDateTime): String = "${day(time)}, ${time.format(HOUR)}"
 

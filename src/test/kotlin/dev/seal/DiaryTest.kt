@@ -83,7 +83,9 @@ class DiaryTest : SealTest() {
         val year = page("/year")
         listOf("Hours in Live per month", "2 h 40", "1 of 1 done", "day worked, 2 in 2026", "/year?year=2026")
             .forEach { assertContains(year, it) }
-        assertContains(year, "class=\"c\" title=\"6 Jan, 3 h\"")
+        assertContains(year, "class=\"c\" data-tip=\"Wed 6 Jan, 3 h\nAB12, 2 h 40\"")
+        assertContains(year, "data-tip=\"January 2027, 3 h\n1 day worked\"")
+        assertContains(year, "data-tip=\"AB12, 2 h 40\"")
         val before = page("/year?year=2026")
         listOf("Days worked per month", "2 days", "/year?year=2027").forEach { assertContains(before, it) }
         assertFalse(before.contains("in Live"))

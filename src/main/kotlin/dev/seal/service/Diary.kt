@@ -2,6 +2,7 @@ package dev.seal.service
 
 import dev.seal.domain.LiveTime
 import dev.seal.domain.Matching
+import dev.seal.domain.TrackName
 import dev.seal.store.LiveTimeStore
 import dev.seal.store.TrackStore
 import org.springframework.stereotype.Service
@@ -42,6 +43,18 @@ class Diary(
         return saved.toSet() + secondsPerDay(span).filterValues { it >= ENOUGH_SECONDS }.keys
     }
 
+    /** The tracks of each day that were saved or open in Live. */
+    fun perDay(span: Span): Map<LocalDate, List<TrackWork>> {
+        val saved = tracks.sessions(span.first, span.until).groupBy({ it.day }, { it.trackId })
+        val names = tracks.names()
+        val open = times.between(span.first, span.until).groupBy { it.day }.mapValues { secondsPerTrack(it.value, names) }
+        return (saved.keys + open.keys).associateWith { day ->
+            val seconds = open[day].orEmpty()
+            val onDay = saved[day].orEmpty().toSet()
+            (seconds.keys + onDay).map { TrackWork(it, seconds[it] ?: 0, if (it in onDay) 1 else 0) }
+        }
+    }
+
     fun perTrack(span: Span): List<TrackWork> {
         val seconds = secondsPerTrack(times.between(span.first, span.until))
         val days = tracks.sessions(span.first, span.until).groupingBy { it.trackId }.eachCount()
@@ -51,14 +64,15 @@ class Diary(
     fun secondsOn(trackId: Long): Int = secondsPerTrack(times.between(LocalDate.EPOCH, FAR)).getOrDefault(trackId, 0)
 
     /** A set is matched when it is read, so time on a track that Seal only finds later still counts for it. */
-    private fun secondsPerTrack(all: List<LiveTime>): Map<Long, Int> {
-        val names = tracks.names()
-        return all
+    private fun secondsPerTrack(
+        all: List<LiveTime>,
+        names: List<TrackName> = tracks.names(),
+    ): Map<Long, Int> =
+        all
             .groupBy { it.setName }
             .mapNotNull { (set, of) -> Matching.trackOf("$set.als", names)?.let { it to of.sumOf(LiveTime::seconds) } }
             .groupingBy { it.first }
             .fold(0) { sum, (_, seconds) -> sum + seconds }
-    }
 
     private companion object {
         const val ENOUGH_SECONDS = 300

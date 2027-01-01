@@ -40,6 +40,7 @@ data class Column(
     val label: String,
     val value: String,
     val height: Int,
+    val tip: String,
     val today: Boolean = false,
 ) {
     companion object {

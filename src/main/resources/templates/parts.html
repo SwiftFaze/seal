@@ -3,7 +3,7 @@
 <body>
 <!-- The stages of a track as one strip, each as wide as what it is worth. -->
 <div class="bits" th:fragment="bits(view)" role="img" th:attr="aria-label=${view.percent + '%, ' + view.now}">
-  <i th:each="cell : ${view.cells}" th:classappend="${cell.current} ? 'cur'" th:title="${cell.label}" th:style="'flex-grow:' + ${cell.weight}"><b th:style="'width:' + ${cell.filled} + '%'"></b></i>
+  <i th:each="cell : ${view.cells}" th:classappend="${cell.current} ? 'cur'" th:attr="data-tip=${cell.label + ', ' + (cell.done ? 'done' : cell.filled + '%')}" th:style="'flex-grow:' + ${cell.weight}"><b th:style="'width:' + ${cell.filled} + '%'"></b></i>
 </div>
 
 <button type="button" class="play" th:fragment="play(id, name)" th:attr="data-play=${id},data-name=${name},aria-label=${'Play ' + name}"><svg class="off" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg><svg class="going" viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg></button>
@@ -26,7 +26,7 @@
       <a th:href="@{/tracks/{id}(id=${t.id})}" th:text="${t.name}">AB12</a><th:block th:replace="~{parts :: tag(${view})}"></th:block>
       <p class="dim" th:text="${t.locked ? (t.reopened ? 'Saved again' : '') : view.now}">Polish</p>
     </div>
-    <span></span>
+    <span class="far" th:attr="data-tip=${view.percent + '%, ' + view.now + (p.project.active ? '&#10;planned for today ' + p.standing.pace.planned + '%' : '')}"></span>
     <div class="out">
       <span class="m v"><span class="ink" th:text="${view.percent + '%'}">54%</span><br><th:block th:text="${view.latest == null ? 'no export' : (p.project.releasedAt != null or t.lastSavedAt == null ? @fmt.length(view.latest.seconds) : @fmt.ago(t.lastSavedAt))}"></th:block></span>
       <span class="v"><th:block th:replace="~{parts :: playTrack(${view})}"></th:block></span>
@@ -63,7 +63,7 @@
 </div>
 
 <th:block th:fragment="bars(all)">
-  <div class="bars"><div th:each="b : ${all}" th:classappend="${b.today} ? 'today'"><span class="m" th:text="${b.value}"></span><i th:if="${b.height > 0}" th:style="'height:' + ${b.height} + '%'"></i></div></div>
+  <div class="bars"><div th:each="b : ${all}" th:classappend="${b.today} ? 'today'" th:attr="data-tip=${b.tip}"><span class="m" th:text="${b.value}"></span><i th:if="${b.height > 0}" th:style="'height:' + ${b.height} + '%'"></i></div></div>
   <div class="under m"><span th:each="b : ${all}" th:text="${b.label}">Mon</span></div>
 </th:block>
 

@@ -53,6 +53,7 @@ class Board(
     private val versions: VersionStore,
     private val notes: NoteStore,
     private val projects: ProjectStore,
+    private val calendar: Calendar,
     private val format: Format,
     private val clock: Clock,
 ) {
@@ -134,6 +135,7 @@ class Board(
 
     private fun bars(span: Span): List<Column> {
         val seconds = diary.secondsPerDay(span)
+        val tips = calendar.tips(span)
         val most = seconds.values.maxOrNull() ?: 0
         return span.first
             .datesUntil(span.until)
@@ -141,7 +143,8 @@ class Board(
             .map { day ->
                 val spent = seconds[day] ?: 0
                 val name = day.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK)
-                Column(name, if (spent > 0) format.duration(spent) else "", Column.height(spent, most), day == today())
+                val value = if (spent > 0) format.duration(spent) else ""
+                Column(name, value, Column.height(spent, most), tips[day] ?: format.weekday(day), day == today())
             }
     }
 

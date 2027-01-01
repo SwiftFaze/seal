@@ -90,7 +90,7 @@
       <section th:each="r : ${runs}" th:with="p=${r.view}">
         <div class="head"><a th:href="@{/projects/{id}(id=${p.project.id})}" th:text="${p.project.name}">EP</a><span class="tag" th:if="${p.project.kind.name() == 'SINGLE'}">Single</span><span class="num" th:text="${p.percent + '%'}">46%</span></div>
         <p class="dim"><b class="late" th:if="${p.standing.pace.behind}">Behind.</b> <th:block th:text="${p.heading}"></th:block></p>
-        <canvas class="run" data-draw="run" role="img" th:attr="aria-label=${p.percent + '%, planned ' + p.standing.pace.planned + '%'},data-points=${r.points},data-today=${r.today},data-due=${r.due},data-days=${r.days},data-planned=${p.standing.pace.planned}"></canvas>
+        <canvas class="run" data-draw="run" role="img" th:attr="aria-label=${p.percent + '%, planned ' + p.standing.pace.planned + '%'},data-from=${r.from},data-points=${r.points},data-today=${r.today},data-due=${r.due},data-days=${r.days},data-planned=${p.standing.pace.planned}"></canvas>
         <div class="ends m"><span th:text="${@fmt.day(r.from)}">2 Nov</span><span th:if="${p.project.kind.name() == 'EP'}" th:text="${p.closed + ' of ' + @fmt.count(p.tracks.size(), 'track') + ' closed'}">1 of 5 tracks closed</span><span th:text="${@fmt.day(r.until)}">28 Feb</span></div>
       </section>
     </div>

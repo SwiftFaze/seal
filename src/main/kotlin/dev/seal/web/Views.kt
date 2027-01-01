@@ -158,11 +158,14 @@ class Views(
     fun project(standing: Standing) =
         ProjectView(standing, standing.tracks.map { track(it, standing.project.kind) }, heading(standing), dueLine(standing))
 
-    /** Whether a track was worked on, for each of the last two months' days, oldest first. */
-    fun lastDays(sessions: List<LocalDate>): List<Boolean> {
+    /** Whether a track was saved, for each of the last two months' days, oldest first. */
+    fun lastDays(sessions: List<LocalDate>): List<HeatDay> {
         val worked = sessions.toSet()
         val today = LocalDate.now(clock)
-        return (DAYS_SHOWN - 1 downTo 0L).map { today.minusDays(it) in worked }
+        return (DAYS_SHOWN - 1 downTo 0L).map {
+            val day = today.minusDays(it)
+            if (day in worked) HeatDay("w", "${format.weekday(day)}\nsaved") else HeatDay("", format.weekday(day))
+        }
     }
 
     private fun due(standing: Standing): String {

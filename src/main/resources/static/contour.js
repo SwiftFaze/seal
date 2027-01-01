@@ -23,6 +23,7 @@ window.Contour = (function () {
     note: null,                  // the to-do in the sight
     moment: null,                // seconds the next note will be pinned to
     marks: null,                 // section starts being set, in seconds
+    day: null,                   // the canvas and day the pointer is on in a project's graph
     hover: null                  // where the pointer is on the ring while setting them, from 0 to 1
   };
 
@@ -276,6 +277,12 @@ window.Contour = (function () {
       dashed([3, 5], () => line([[X(0), steps[0][1]], [X(Math.max(due, 0)), Y(100)]], colour.mid));
       line(steps, colour.ink, 1.5);
       line([[now, 0], [now, H]], colour.red, 1.5);
+      if (state.day && state.day.canvas === canvas) {
+        const { day, percent, planned: plan } = state.day;
+        line([[X(day), 0], [X(day), H]], colour.mid);
+        dot(X(day), Y(plan), 5, colour.mid);
+        if (percent !== null) dot(X(day), Y(percent), 7, colour.ink);
+      }
       const left = now > W - 110;
       text('planned ' + planned + '%', now + (left ? -8 : 8), H - 14, colour.dim, left ? 'right' : 'left');
     },
@@ -391,7 +398,7 @@ window.Contour = (function () {
       if (box.bottom < 0 || box.top > innerHeight) { canvas.drawn = null; return; }
       const small = canvas.dataset.draw === 'wave' || canvas.dataset.draw === 'waves' || canvas.dataset.draw === 'run';
       const mine = small && canvas.dataset.version !== undefined && canvas.dataset.version === state.version;
-      const now = [stamp, canvas.clientWidth, canvas.clientHeight, mine ? state.at : ''].join();
+      const now = [stamp, canvas.clientWidth, canvas.clientHeight, mine ? state.at : '', state.day && state.day.canvas === canvas ? state.day.day : ''].join();
       if (small && canvas.drawn === now) return;
       if (!prepare(canvas)) return;
       canvas.drawn = now;
@@ -414,6 +421,17 @@ window.Contour = (function () {
   return {
     state, draw, clock, sections,
     colours: () => colour,
+    /** The day the pointer is on, how far the project was then, or null for a day to come, and the plan for it. */
+    onRun(canvas, event) {
+      const box = canvas.getBoundingClientRect(), { days, today, due } = canvas.dataset;
+      const points = canvas.dataset.points.split(',').map(p => p.split(':').map(Number)), first = points[0][1];
+      const day = Math.round(clamp((event.clientX - box.left - 1) / (box.width - 2), 0, 1) * days);
+      const reached = points.filter(p => p[0] <= day).pop();
+      const planned = Math.round(first + (100 - first) * clamp(day / Math.max(due, 1), 0, 1));
+      state.day = { canvas, day, planned, percent: day > Number(today) ? null : reached[1] };
+      draw();
+      return state.day;
+    },
     /** Where on the ring the pointer is, as a share of the track, and the to-do under it if there is one. */
     onRing(canvas, event) {
       const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;

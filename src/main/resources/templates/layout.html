@@ -11,6 +11,7 @@
   <script src="/htmx.min.js" defer></script>
   <script src="/contour.js" defer></script>
   <script src="/seal.js" defer></script>
+  <script src="/tip.js" defer></script>
   <script src="/picker.js" defer></script>
 </head>
 <!-- Every link and form swaps #page only. The deck sits outside it, so what plays keeps playing. -->
@@ -34,6 +35,7 @@
   <p class="say problem" role="alert" th:if="${problem}" th:text="${problem}">No.</p>
   <p class="say" role="status" th:if="${said}" th:text="${said}">Yes.</p>
 </div>
+<div id="tip" hidden aria-hidden="true"></div>
 <section id="deck" class="deck" aria-label="Player" hidden>
   <button type="button" class="play" id="deck-previous" aria-label="Previous track" hidden><svg viewBox="0 0 14 14"><path d="M12 1.5v11L4.5 7zM2 2h1.6v10H2z"/></svg></button>
   <button type="button" class="play" id="deck-play" aria-label="Pause"><svg class="off" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg><svg class="going" viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg></button>
