@@ -17,6 +17,12 @@ data class Folders(
     val since: LocalDate,
 )
 
+/** Where the end files of everything released under one alias are. */
+data class ReleaseFolder(
+    val alias: String,
+    val path: Path,
+)
+
 @Service
 class SettingsService(
     private val store: SettingsStore,
@@ -51,6 +57,24 @@ class SettingsService(
         store.set(SINCE, since.toString())
     }
 
+    fun releases(): List<ReleaseFolder> =
+        store.get(RELEASES).orEmpty().lines().filter { it.isNotBlank() }.map {
+            ReleaseFolder(it.substringBefore('\t'), Path.of(it.substringAfter('\t')))
+        }
+
+    /** Each alias with its folder; an empty pair is left out. */
+    fun chooseReleases(pairs: List<Pair<String, String>>) {
+        val library = library()
+        val chosen =
+            pairs.filterNot { (alias, folder) -> alias.isBlank() && folder.isBlank() }.map { (alias, folder) ->
+                val name = required(alias, "Say which alias the folder is for.")
+                val path = existing(folder, "folder for $name")
+                if (library.startsWith(path) || path.startsWith(library)) throw RuleBroken("That is Seal's own folder: $path")
+                "$name\t$path"
+            }
+        store.set(RELEASES, chosen.distinct().joinToString("\n"))
+    }
+
     var reminders: Boolean
         get() = store.get(REMINDERS) != "off"
         set(on) = store.set(REMINDERS, if (on) "on" else "off")
@@ -80,6 +104,7 @@ class SettingsService(
         const val PROJECTS = "folder.projects"
         const val EXPORTS = "folder.exports"
         const val LIBRARY = "folder.library"
+        const val RELEASES = "folder.releases"
         const val SINCE = "import.since"
         const val REMINDERS = "reminders"
     }

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Year', 'year', ~{::content})}">
+<body>
+<th:block th:fragment="content">
+  <div class="period"><h1 th:text="${year}">2027</h1>
+    <th:block th:replace="~{parts :: step(${before != null ? '/year?year=' + before : null}, 'Year before', false)}"></th:block>
+    <th:block th:replace="~{parts :: step(${after != null ? '/year?year=' + after : null}, 'Year after', true)}"></th:block>
+  </div>
+  <div th:replace="~{parts :: figures(${figures})}"></div>
+  <div class="year">
+    <section><h2>Days worked</h2>
+      <div class="heat" role="img" th:attr="aria-label=${'Days worked in ' + year}" th:style="'--weeks:' + ${weeks}"><i class="off" th:if="${lead > 0}" th:each="n : ${#numbers.sequence(1, lead)}"></i><i th:each="d : ${days}" th:class="${d.level}" th:attr="data-tip=${d.tip}"></i></div>
+      <div class="months m" th:style="'--weeks:' + ${weeks}"><span th:each="m : ${months}" th:style="'grid-column-start:' + ${m.week}" th:text="${m.name}">Jan</span></div>
+    </section>
+    <div class="two">
+      <section><h2 th:text="${measured ? 'Hours in Live per month' : 'Days worked per month'}">Hours in Live per month</h2><th:block th:replace="~{parts :: bars(${bars})}"></th:block></section>
+      <section class="most" th:if="${!#lists.isEmpty(most)}"><h2>Most worked on</h2>
+        <ul><li th:each="t : ${most}" th:attr="data-tip=${t.tip}"><a th:href="@{/tracks/{id}(id=${t.trackId})}" th:text="${t.name}">AB12</a><b th:style="'width:' + ${t.width} + '%'"></b><span class="m" th:text="${t.value}">14 h</span></li></ul></section>
+    </div>
+    <section th:if="${!#lists.isEmpty(released)}"><h2>Released</h2><div th:replace="~{parts :: shelf(${released})}"></div></section>
+    <section th:if="${sundays != null}"><h2>Sundays</h2><p class="dim" th:text="${sundays}">31 of 44 done</p></section>
+  </div>
+</th:block>
+</body>
+</html>

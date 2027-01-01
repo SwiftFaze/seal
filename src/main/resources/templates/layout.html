@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, here, obi, content)">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:fragment="page(title, here, content)">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,53 +9,52 @@
   <link rel="stylesheet" href="/seal.css">
   <script src="/theme.js"></script>
   <script src="/htmx.min.js" defer></script>
+  <script src="/contour.js" defer></script>
   <script src="/seal.js" defer></script>
+  <script src="/tip.js" defer></script>
+  <script src="/picker.js" defer></script>
+  <script src="/project.js" defer></script>
+  <script src="/sound.js" defer></script>
+  <script src="/player.js" defer></script>
 </head>
 <!-- Every link and form swaps #page only. The deck sits outside it, so what plays keeps playing. -->
 <body hx-boost="true" hx-target="#page" hx-select="#page" hx-swap="outerHTML">
 <div id="page" hx-history-elt>
   <header class="bar">
-    <a class="wordmark" href="/">Seal</a>
-    <nav aria-label="Pages">
+    <a class="logo" href="/"><i></i>Seal</a>
+    <nav aria-label="Pages" th:if="${bar == null or bar.ready}">
       <a href="/" th:attr="aria-current=${here == 'now'} ? 'page'">Now</a>
+      <a href="/year" th:attr="aria-current=${here == 'year'} ? 'page'">Year</a>
       <a href="/projects" th:attr="aria-current=${here == 'projects'} ? 'page'">Projects</a>
-      <a href="/tracks" th:attr="aria-current=${here == 'tracks'} ? 'page'">Tracks</a>
-      <a href="/board" th:attr="aria-current=${here == 'board'} ? 'page'">Board</a>
-      <a href="/unsorted" th:if="${bar != null and bar.unsorted > 0}" th:attr="aria-current=${here == 'unsorted'} ? 'page'">Unsorted <span class="tally" th:text="${bar.unsorted}">3</span></a>
+      <a href="/tracks" th:attr="aria-current=${here == 'vault'} ? 'page'">Vault</a>
+      <a href="/unsorted" th:attr="aria-current=${here == 'unsorted'} ? 'page'">Unsorted<span class="count" th:if="${bar != null and bar.unsorted > 0}" th:text="${bar.unsorted}">3</span></a>
     </nav>
-    <a class="end" href="/settings" th:attr="aria-current=${here == 'settings'} ? 'page'">Settings</a>
+    <button type="button" class="bare end theme-switch">Light or dark</button>
+    <a href="/settings" th:attr="aria-current=${here == 'settings'} ? 'page'">Settings</a>
   </header>
-  <div class="sleeve">
-    <aside class="obi">
-      <p class="obi-name" th:text="${obi}">EP</p>
-      <button type="button" class="theme-switch" aria-label="Switch theme" title="Switch theme"></button>
-    </aside>
-    <main class="sheet">
-      <p class="message problem" role="alert" th:if="${problem}" th:text="${problem}">No.</p>
-      <p class="message" role="status" th:if="${said}" th:text="${said}">Yes.</p>
-      <th:block th:replace="${content}"></th:block>
-    </main>
-  </div>
+  <main>
+    <th:block th:replace="${content}"></th:block>
+  </main>
+  <p class="say problem" role="alert" th:if="${problem}" th:text="${problem}">No.</p>
+  <p class="say" role="status" th:if="${said}" th:text="${said}">Yes.</p>
 </div>
+<div id="tip" hidden aria-hidden="true"></div>
 <section id="deck" class="deck" aria-label="Player" hidden>
-  <div class="deck-buttons">
-    <button type="button" id="deck-previous" aria-label="Previous track" hidden>◀◀</button>
-    <button type="button" id="deck-play" aria-label="Pause">Pause</button>
-    <button type="button" id="deck-next" aria-label="Next track" hidden>▶▶</button>
-  </div>
+  <button type="button" class="play" id="deck-previous" aria-label="Previous track" hidden><svg viewBox="0 0 14 14"><path d="M12 1.5v11L4.5 7zM2 2h1.6v10H2z"/></svg></button>
+  <button type="button" class="play" id="deck-play" aria-label="Pause"><svg class="off" viewBox="0 0 14 14"><path d="M3 1.5v11l9-5.5z"/></svg><svg class="going" viewBox="0 0 14 14"><path d="M3 2h3v10H3zM8 2h3v10H8z"/></svg></button>
+  <button type="button" class="play" id="deck-next" aria-label="Next track" hidden><svg viewBox="0 0 14 14"><path d="M2 1.5v11L9.5 7zM10.4 2H12v10h-1.6z"/></svg></button>
   <div class="deck-name">
-    <a id="deck-title" href="/" hx-boost="false" hx-push-url="true">Track</a>
-    <span id="deck-file" class="meta"></span>
+    <a id="deck-title" class="nm" href="/" hx-boost="false" hx-push-url="true">Track</a>
+    <span id="deck-file" class="m"></span>
   </div>
-  <span id="deck-time" class="meta">0:00</span>
-  <canvas id="deck-wave" class="wave" tabindex="0" role="slider" aria-label="Position" aria-valuemin="0"></canvas>
-  <span id="deck-length" class="meta">0:00</span>
-  <div class="deck-compare" id="deck-compare" hidden>
-    <button type="button" id="deck-a" aria-pressed="true">A</button>
-    <button type="button" id="deck-b" aria-pressed="false">B</button>
+  <span id="deck-time" class="m">0:00 / 0:00</span>
+  <canvas id="deck-wave" tabindex="0" role="slider" aria-label="Position" aria-valuemin="0"></canvas>
+  <div class="pair" id="deck-compare" role="group" aria-label="Which version you hear" hidden>
+    <button type="button" id="deck-a" aria-pressed="true">A</button><button type="button" id="deck-b" aria-pressed="false">B</button>
   </div>
+  <a class="btn" id="deck-open" href="/" hx-boost="false" hx-push-url="true" hidden>Open player</a>
   <input type="range" id="deck-volume" min="0" max="1" step="0.01" value="1" aria-label="Volume">
-  <button type="button" id="deck-close" aria-label="Close player">✕</button>
+  <button type="button" class="bare" id="deck-close" aria-label="Close player"><svg viewBox="0 0 14 14"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
   <audio id="audio-a" preload="auto"></audio>
   <audio id="audio-b" preload="auto" muted></audio>
 </section>

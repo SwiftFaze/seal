@@ -1,31 +1,35 @@
 <!DOCTYPE html>
-<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Settings', 'settings', 'Settings', ~{::content})}">
+<html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page('Settings', 'settings', ~{::content})}">
 <body>
 <th:block th:fragment="content">
-  <h1 th:text="${folders == null ? 'Where is your music?' : 'Settings'}">Settings</h1>
-  <section class="block">
-    <h2>Folders</h2>
-    <form class="form stacked" method="post" action="/settings/folders">
-      <label>Ableton projects<input class="field" name="projects" required th:value="${folders?.projects}" placeholder="D:\Music\Ableton Projects"></label>
-      <p class="hint">Seal reads the names and dates of your sets here. It never opens or changes them.</p>
-      <label>Exports<input class="field" name="exports" required th:value="${folders?.exports}" placeholder="D:\Music\Exports"></label>
-      <p class="hint">Where you export WAVs. Each new one is copied and becomes a version of its track.</p>
-      <label>Seal's own folder<input class="field" name="library" required th:value="${folders?.library}" placeholder="D:\Music\Seal"></label>
-      <p class="hint">Copies of every version, the board, and a daily copy of the database. Expect 30 to 90 MB for each export. It's not a backup if it's on the same drive as your music.</p>
-      <label>Look back to<input class="field" type="date" name="since" required th:value="${folders != null ? folders.since : defaultSince}"></label>
-      <p class="hint">Sets and exports older than this are left alone.</p>
-      <button class="filled">Save folders</button>
-    </form>
-  </section>
-  <section class="block" th:if="${folders != null}">
-    <h2>Reminders</h2>
-    <p class="hint">At most one Windows notification a day, after 17:00: the Sunday check-in, a closed track you reopened, a focus track left for a week, or a date that's slipping.</p>
-    <form method="post" action="/settings/reminders"><input type="hidden" name="on" th:value="${!reminders}"><button th:text="${reminders ? 'Turn reminders off' : 'Turn reminders on'}"></button></form>
-  </section>
-  <section class="block">
-    <h2>Turning Seal off</h2>
-    <p class="hint">Right-click the red icon by the clock and choose Quit. To stop it starting with Windows, switch Seal off in Windows Settings, under Apps, Startup.</p>
-  </section>
+  <div class="top"><div><h1 th:text="${folders == null ? 'Where is your music?' : 'Settings'}">Settings</h1></div></div>
+  <form class="set" method="post" action="/settings/folders">
+    <label>Ableton projects<input name="projects" required th:value="${folders?.projects}" placeholder="D:\Music\Ableton Projects"></label>
+    <label>Exports<input name="exports" required th:value="${folders?.exports}" placeholder="D:\Music\Exports"></label>
+    <label>Seal's own folder<input name="library" required th:value="${folders?.library}" placeholder="D:\Music\Seal"></label>
+    <label>Ignore anything older than<input type="date" name="since" required th:value="${folders != null ? folders.since : defaultSince}"></label>
+    <div class="row"><button class="solid">Save folders</button></div>
+  </form>
+  <div class="foot">
+    <section th:if="${folders != null}">
+      <h2>Scan</h2>
+      <p class="dim" th:text="${scan != null ? 'Last scan: ' + @fmt.time(scan.at) : 'Not scanned yet.'}"></p>
+      <ul th:if="${scan != null and !#lists.isEmpty(scan.problems)}"><li class="todo" th:each="p : ${scan.problems}" th:text="${p}"></li></ul>
+      <form class="row" method="post" action="/scan"><button>Scan now</button></form>
+    </section>
+    <section class="wide" th:if="${folders != null}">
+      <h2>Released music</h2>
+      <form method="post" action="/settings/releases">
+        <div class="line" th:each="r : ${releases}"><input class="alias" name="alias" aria-label="Alias" th:value="${r.alias}"><input name="folder" aria-label="Folder" th:value="${r.path}"></div>
+        <div class="line"><input class="alias" name="alias" aria-label="Alias" placeholder="Alias"><input name="folder" aria-label="Folder" placeholder="D:\Music\Released"></div>
+        <div class="row"><button>Save</button></div>
+      </form>
+    </section>
+    <section th:if="${folders != null}">
+      <h2>Reminders</h2>
+      <form class="row" method="post" action="/settings/reminders"><input type="hidden" name="on" th:value="${!reminders}"><button th:text="${reminders ? 'Turn reminders off' : 'Turn reminders on'}"></button></form>
+    </section>
+  </div>
 </th:block>
 </body>
 </html>

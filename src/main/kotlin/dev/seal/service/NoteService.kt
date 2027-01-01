@@ -10,10 +10,11 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Clock
 import java.time.LocalDateTime
 
-/** The point in a recording a note is about. */
+/** The point in a recording a note is about, and the frequency if it is about one. */
 data class Moment(
     val versionId: Long? = null,
     val seconds: Double? = null,
+    val hertz: Double? = null,
 )
 
 @Service
@@ -36,7 +37,9 @@ class NoteService(
         }
         val version = moment.versionId?.let(versions::find)?.takeIf { it.trackId == track.id }
         val at = moment.seconds?.takeIf { version != null && it >= 0 && it <= version.seconds }
-        notes.insert(Note(0, track.id, version?.id, kind, at, required(body, "Write something first."), LocalDateTime.now(clock), null))
+        val hertz = moment.hertz?.takeIf { at != null && it in AUDIBLE }
+        val text = required(body, "Write something first.")
+        notes.insert(Note(0, track.id, version?.id, kind, at, hertz, text, LocalDateTime.now(clock), null))
     }
 
     @Transactional
@@ -70,5 +73,6 @@ class NoteService(
 
     companion object {
         const val MAX_FIXES = 5
+        private val AUDIBLE = 10.0..24_000.0
     }
 }

@@ -22,9 +22,10 @@ class ProjectStore(
             deadline = rs.day("deadline")!!,
             orderDone = rs.getBoolean("order_done"),
             artworkDone = rs.getBoolean("artwork_done"),
-            coverItemId = rs.id("cover_item_id"),
+            coverId = rs.id("cover_item_id"),
             parked = rs.getBoolean("parked"),
             releasedAt = rs.time("released_at"),
+            releasePath = rs.text("release_path"),
         )
 
     fun all(): List<Project> = jdbc.list("SELECT * FROM projects ORDER BY id DESC", row = ::project)
@@ -50,11 +51,19 @@ class ProjectStore(
             project.deadline,
             project.orderDone,
             project.artworkDone,
-            project.coverItemId,
+            project.coverId,
             project.parked,
             project.releasedAt,
             project.id,
         )
+    }
+
+    /** Where its end files are. */
+    fun setReleasePath(
+        id: Long,
+        path: String,
+    ) {
+        jdbc.run("UPDATE projects SET release_path = ? WHERE id = ?", path, id)
     }
 
     fun delete(id: Long) {
@@ -75,9 +84,11 @@ class ProjectStore(
         )
     }
 
-    fun firstPercent(projectId: Long): DayPercent? =
-        jdbc
-            .list("SELECT day, percent FROM progress_log WHERE project_id = ? ORDER BY day LIMIT 1", projectId) {
-                DayPercent(LocalDate.parse(it.getString("day")), it.getInt("percent"))
-            }.firstOrNull()
+    /** Its percentage on each day that Seal looked, oldest first. */
+    fun percents(projectId: Long): List<DayPercent> =
+        jdbc.list("SELECT day, percent FROM progress_log WHERE project_id = ? ORDER BY day", projectId) {
+            DayPercent(LocalDate.parse(it.getString("day")), it.getInt("percent"))
+        }
+
+    fun firstPercent(projectId: Long): DayPercent? = percents(projectId).firstOrNull()
 }

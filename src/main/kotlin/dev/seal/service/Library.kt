@@ -1,6 +1,7 @@
 package dev.seal.service
 
-import dev.seal.domain.BoardRules
+import dev.seal.domain.Images
+import dev.seal.domain.Mp3
 import dev.seal.domain.RuleBroken
 import dev.seal.domain.Wav
 import dev.seal.domain.WavShape
@@ -12,8 +13,10 @@ import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.io.path.extension
+import kotlin.io.path.nameWithoutExtension
 
-/** Seal's own folder: a copy of every exported version, and what was put on the board. */
+/** Seal's own folder: a copy of every exported version, and the covers. */
 @Service
 class Library(
     private val settings: SettingsService,
@@ -46,19 +49,37 @@ class Library(
             }
         }
 
-    /** The stored path and media type of a file added to the board. */
-    fun keepForBoard(
+    /** The stored path and media type of an image that becomes a cover. */
+    fun keepCover(
         upload: MultipartFile,
         at: LocalDateTime,
     ): Pair<String, String> {
         val type =
-            upload.inputStream.use { BoardRules.mediaType(it.readNBytes(BoardRules.SNIFF_BYTES)) }
-                ?: throw RuleBroken("The board takes images (PNG, JPEG, GIF, WebP) and audio (WAV, MP3, FLAC, OGG, M4A).")
+            upload.inputStream.use { Images.mediaType(it.readNBytes(Images.SNIFF_BYTES)) }
+                ?: throw RuleBroken("A cover has to be an image: PNG, JPEG, GIF or WebP.")
         val path =
-            store("board", "${at.format(STAMP)}-${fileName(upload)}") { target ->
+            store("covers", "${at.format(STAMP)}-${fileName(upload)}") { target ->
                 upload.inputStream.use { Files.copy(it, target, StandardCopyOption.REPLACE_EXISTING) }
             }
         return path.toString() to type
+    }
+
+    /** Measures an end file where it is. */
+    fun shape(file: Path): WavShape =
+        if (file.extension.equals("mp3", ignoreCase = true)) {
+            Mp3.read(Files.readAllBytes(file))
+        } else {
+            Files.newInputStream(file).use(Wav::read)
+        }
+
+    /** The stored path of a small JPEG of a picture, or null when it can't be opened. Artwork is often 10 MB or more. */
+    fun keepSmall(
+        picture: Path,
+        at: LocalDateTime,
+    ): String? {
+        val small = runCatching { Pictures.small(picture) }.getOrNull() ?: return null
+        val path = store("covers", "${at.format(STAMP)}-${picture.nameWithoutExtension}.jpg") { Files.write(it, small) }
+        return path.toString()
     }
 
     fun delete(path: String) {
@@ -104,8 +125,9 @@ class Library(
             .takeLast(MAX_NAME)
             .ifBlank { "upload" }
 
-    private companion object {
-        const val MAX_NAME = 120
-        val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
+    companion object {
+        const val SMALL_TYPE = "image/jpeg"
+        private const val MAX_NAME = 120
+        private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")
     }
 }

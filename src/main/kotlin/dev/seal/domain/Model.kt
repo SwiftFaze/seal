@@ -20,9 +20,11 @@ data class Project(
     val deadline: LocalDate,
     val orderDone: Boolean,
     val artworkDone: Boolean,
-    val coverItemId: Long?,
+    val coverId: Long?,
     val parked: Boolean,
     val releasedAt: LocalDateTime?,
+    /** Where its end files are, once Seal has found them. */
+    val releasePath: String? = null,
 ) {
     val active: Boolean get() = !parked && releasedAt == null
 }
@@ -31,6 +33,8 @@ data class Section(
     val id: Long,
     val name: String,
     val done: Boolean,
+    /** Where it starts in the track, in seconds. */
+    val startsAt: Double? = null,
 )
 
 data class Track(
@@ -44,12 +48,17 @@ data class Track(
     val lastSavedAt: LocalDateTime?,
     val stages: Set<Stage>,
     val sections: List<Section>,
+    val leftClosedAt: LocalDateTime? = null,
 ) {
     val locked: Boolean get() = lockedAt != null
     val focused: Boolean get() = focusedAt != null
 
-    /** Saved in Live after it was closed here. */
-    val reopened: Boolean get() = lockedAt != null && lastSavedAt?.isAfter(lockedAt) == true
+    /** Saved in Live after it was closed here, and not yet answered with "leave it closed". */
+    val reopened: Boolean
+        get() {
+            val closed = listOfNotNull(lockedAt, leftClosedAt).takeIf { locked }?.max() ?: return false
+            return lastSavedAt?.isAfter(closed) == true
+        }
 }
 
 /** One exported WAV, copied into Seal's library so exporting over the file never loses it. */
@@ -61,6 +70,8 @@ data class Version(
     val storedPath: String,
     val seconds: Double,
     val peaks: List<Int>,
+    /** The end file it came out with. */
+    val released: Boolean = false,
 )
 
 enum class NoteKind {
@@ -80,6 +91,8 @@ data class Note(
     val versionId: Long?,
     val kind: NoteKind,
     val atSeconds: Double?,
+    /** The frequency it is about; only together with a moment. */
+    val hertz: Double?,
     val body: String,
     val createdAt: LocalDateTime,
     val doneAt: LocalDateTime?,
@@ -119,22 +132,11 @@ data class Commitment(
     val outcome: Outcome?,
 )
 
-enum class BoardKind {
-    IMAGE,
-    AUDIO,
-    LINK,
-}
-
-data class BoardItem(
+/** The image of a project, copied into Seal's library. */
+data class Cover(
     val id: Long,
-    val kind: BoardKind,
-    val title: String,
-    val url: String?,
-    val storedPath: String?,
-    val mediaType: String?,
-    val cover: Boolean,
-    val trackId: Long?,
-    val projectId: Long?,
+    val path: String,
+    val mediaType: String,
 )
 
 /** A rule of Seal said no; [message] is shown to the user as is. */

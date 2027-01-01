@@ -40,7 +40,7 @@ class JournalStore(
 
     fun answer(
         id: Long,
-        outcome: Outcome,
+        outcome: Outcome?,
     ) {
         jdbc.run("UPDATE commitments SET outcome = ? WHERE id = ?", outcome, id)
     }

@@ -31,6 +31,13 @@ class CheckInService(
 
     fun due(): Commitment? = journal.open()?.takeIf { Week.isDue(it, LocalDate.now(clock)) }
 
+    /** The last commitment, if it was answered this week and nothing has been promised since. */
+    fun justAnswered(): Commitment? =
+        journal
+            .commitments()
+            .firstOrNull()
+            ?.takeIf { it.outcome != null && it.dueOn > LocalDate.now(clock).minusWeeks(1) }
+
     fun answered(): List<Commitment> = journal.commitments().filter { it.outcome != null }
 
     fun evidence(commitment: Commitment) =
@@ -61,5 +68,12 @@ class CheckInService(
         // Finishing early is fine; giving up early is not a check-in.
         if (outcome != Outcome.DONE && !Week.isDue(open, LocalDate.now(clock))) throw RuleBroken("There's still time until Sunday.")
         journal.answer(id, outcome)
+    }
+
+    /** Takes back an answer given by accident. */
+    @Transactional
+    fun undo(id: Long) {
+        if (justAnswered()?.id != id) throw RuleBroken("That answer can't be taken back any more.")
+        journal.answer(id, null)
     }
 }

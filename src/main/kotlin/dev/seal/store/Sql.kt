@@ -39,11 +39,3 @@ internal fun <T : Any> JdbcClient.list(
     vararg args: Any?,
     row: (ResultSet) -> T,
 ): List<T> = with(sql, *args).query { rs, _ -> row(rs) }.list()
-
-internal fun ResultSet.text(name: String): String? = getString(name)
-
-internal fun ResultSet.id(name: String): Long? = getLong(name).takeUnless { wasNull() }
-
-internal fun ResultSet.time(name: String): LocalDateTime? = getString(name)?.let(LocalDateTime::parse)
-
-internal fun ResultSet.day(name: String): LocalDate? = getString(name)?.let(LocalDate::parse)

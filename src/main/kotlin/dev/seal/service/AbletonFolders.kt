@@ -8,6 +8,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.attribute.FileTime
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -22,6 +23,7 @@ data class AbletonProject(
     val path: Path,
     val name: String,
     val saves: Set<LocalDateTime>,
+    val madeAt: LocalDateTime,
 )
 
 /** Finds Ableton projects by looking at names and dates only. It opens nothing and writes nothing. */
@@ -59,8 +61,11 @@ class AbletonFolders {
                 .takeIf { it.isDirectory() }
                 ?.let(::sets)
                 .orEmpty()
-        return AbletonProject(dir, dir.name.removeSuffix(SUFFIX), (current + backups.mapNotNull { stamp(it.name) }).toSet())
+        val saves = (current + backups.mapNotNull { stamp(it.name) }).toSet()
+        return AbletonProject(dir, dir.name.removeSuffix(SUFFIX), saves, local(attributes(dir).creationTime()))
     }
+
+    private fun attributes(dir: Path) = Files.readAttributes(dir, BasicFileAttributes::class.java)
 
     private fun sets(dir: Path) = dir.listDirectoryEntries().filter { it.extension.equals("als", ignoreCase = true) }
 
@@ -80,7 +85,8 @@ class AbletonFolders {
         private val STAMP = Regex("\\[(\\d{4}-\\d{2}-\\d{2} \\d{6})]")
         private val STAMP_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HHmmss")
 
-        fun modified(file: Path): LocalDateTime =
-            LocalDateTime.ofInstant(Files.getLastModifiedTime(file).toInstant(), ZoneId.systemDefault()).withNano(0)
+        fun modified(file: Path): LocalDateTime = local(Files.getLastModifiedTime(file))
+
+        private fun local(time: FileTime): LocalDateTime = LocalDateTime.ofInstant(time.toInstant(), ZoneId.systemDefault()).withNano(0)
     }
 }

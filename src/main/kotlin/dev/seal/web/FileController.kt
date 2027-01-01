@@ -1,6 +1,6 @@
 package dev.seal.web
 
-import dev.seal.service.BoardService
+import dev.seal.service.CoverService
 import dev.seal.store.TrackStore
 import dev.seal.store.VersionStore
 import org.springframework.core.io.FileSystemResource
@@ -28,7 +28,7 @@ data class VersionInfo(
 class FileController(
     private val versions: VersionStore,
     private val tracks: TrackStore,
-    private val board: BoardService,
+    private val covers: CoverService,
 ) {
     @GetMapping("/versions/{id}/info")
     fun info(
@@ -46,15 +46,16 @@ class FileController(
         @PathVariable id: Long,
     ): ResponseEntity<Resource> {
         val version = versions.find(id) ?: return ResponseEntity.notFound().build()
-        return serve(version.storedPath, "audio/wav")
+        val type = if (version.storedPath.endsWith(".mp3", ignoreCase = true)) "audio/mpeg" else "audio/wav"
+        return serve(version.storedPath, type)
     }
 
-    @GetMapping("/board/{id}/file")
-    fun boardFile(
+    @GetMapping("/covers/{id}")
+    fun cover(
         @PathVariable id: Long,
     ): ResponseEntity<Resource> {
-        val item = board.get(id)
-        return serve(item.storedPath ?: return ResponseEntity.notFound().build(), item.mediaType ?: "application/octet-stream")
+        val cover = covers.find(id) ?: return ResponseEntity.notFound().build()
+        return serve(cover.path, cover.mediaType)
     }
 
     private fun serve(

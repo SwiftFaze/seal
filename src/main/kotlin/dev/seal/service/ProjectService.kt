@@ -1,6 +1,5 @@
 package dev.seal.service
 
-import dev.seal.domain.BoardKind
 import dev.seal.domain.DayPercent
 import dev.seal.domain.Pace
 import dev.seal.domain.Progress
@@ -9,8 +8,8 @@ import dev.seal.domain.ProjectKind
 import dev.seal.domain.RuleBroken
 import dev.seal.domain.Stage
 import dev.seal.domain.Track
-import dev.seal.store.BoardStore
 import dev.seal.store.ProjectStore
+import dev.seal.store.SectionStore
 import dev.seal.store.TrackStore
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -26,11 +25,35 @@ data class Standing(
     val pace: Pace,
 )
 
+/** What a new project starts from. */
+data class Plan(
+    val name: String,
+    val kind: ProjectKind,
+    val alias: String = "",
+    val deadline: LocalDate? = null,
+    val firstTrackId: Long? = null,
+)
+
+/** One line of an edited track list: a track, or only the name of a new one. */
+data class Member(
+    val trackId: Long?,
+    val name: String,
+    val focused: Boolean,
+)
+
+/** A project as it was edited. Without [members] its tracks stay as they are. */
+data class Description(
+    val name: String,
+    val alias: String,
+    val deadline: LocalDate?,
+    val members: List<Member>? = null,
+)
+
 @Service
 class ProjectService(
     private val projects: ProjectStore,
     private val tracks: TrackStore,
-    private val board: BoardStore,
+    private val sections: SectionStore,
     private val trackService: TrackService,
     private val clock: Clock,
 ) {
@@ -38,8 +61,7 @@ class ProjectService(
 
     fun get(id: Long): Project = projects.find(id) ?: throw RuleBroken("That project isn't here any more.")
 
-    private fun unreleased(id: Long): Project =
-        get(id).also { if (it.releasedAt != null) throw RuleBroken("${it.name} is released. It's done.") }
+    private fun unreleased(id: Long): Project = get(id).also { if (it.releasedAt != null) throw RuleBroken("${it.name} is released.") }
 
     fun standing(project: Project): Standing {
         val members = tracks.ofProject(project.id)
@@ -54,37 +76,36 @@ class ProjectService(
     fun logProgress() = active().forEach { projects.logPercent(it.project.id, DayPercent(today(), it.percent)) }
 
     @Transactional
-    fun create(
-        name: String,
-        kind: ProjectKind,
-        alias: String,
-        deadline: LocalDate?,
-    ): Long {
-        makeRoom(kind)
-        val due = deadline ?: today().plusMonths(if (kind == ProjectKind.SINGLE) SINGLE_MONTHS else EP_MONTHS)
+    fun create(plan: Plan): Long {
+        makeRoom(plan.kind)
+        val due = plan.deadline ?: usualDate(plan.kind)
         checkToCome(due)
-        val title = required(name, "Give the project a name.")
-        return projects.insert(
-            Project(0, title, kind, alias.trim().ifEmpty { null }, today(), due, false, false, null, false, null),
-        )
+        val title = required(plan.name, "Give the project a name.")
+        val alias = plan.alias.trim().ifEmpty { null }
+        val id = projects.insert(Project(0, title, plan.kind, alias, today(), due, false, false, null, false, null))
+        plan.firstTrackId?.let { addTrack(id, it) }
+        return id
     }
+
+    private fun usualDate(kind: ProjectKind) = today().plusMonths(if (kind == ProjectKind.SINGLE) SINGLE_MONTHS else EP_MONTHS)
 
     private fun makeRoom(kind: ProjectKind) {
         val current = projects.all().firstOrNull { it.active && it.kind == kind } ?: return
         throw RuleBroken("You're already working on ${current.name}. Release it or park it before starting another ${kind.label}.")
     }
 
+    @Transactional
     fun describe(
         id: Long,
-        name: String,
-        alias: String,
-        deadline: LocalDate,
+        to: Description,
     ) {
         val project = unreleased(id)
         // A date that has slipped may stay, so an overdue project can still be renamed.
-        if (deadline != project.deadline) checkToCome(deadline)
-        val title = required(name, "Give the project a name.")
-        projects.update(project.copy(name = title, alias = alias.trim().ifEmpty { null }, deadline = deadline))
+        val due = to.deadline ?: project.deadline
+        if (due != project.deadline) checkToCome(due)
+        val title = required(to.name, "Give the project a name.")
+        projects.update(project.copy(name = title, alias = to.alias.trim().ifEmpty { null }, deadline = due))
+        to.members?.let { arrange(project, it) }
     }
 
     private fun checkToCome(date: LocalDate) {
@@ -113,30 +134,37 @@ class ProjectService(
     ) {
         if (track.alias == null && project.alias != null) tracks.describe(track.id, track.name, project.alias)
         if (track.sections.isEmpty() && Stage.ARRANGEMENT !in track.stages) {
-            Progress.DEFAULT_SECTIONS.forEach { tracks.addSection(track.id, it) }
+            Progress.DEFAULT_SECTIONS.forEach { sections.add(track.id, it) }
         }
     }
 
-    @Transactional
-    fun removeTrack(
-        id: Long,
-        trackId: Long,
+    /** Makes the track list what it was edited to: who is on it, in which order, and who is in focus. */
+    private fun arrange(
+        project: Project,
+        wanted: List<Member>,
     ) {
-        unreleased(id)
-        if (trackService.get(trackId).projectId != id) return
-        tracks.place(trackId, null, 0)
-        tracks.focus(trackId, null)
+        val before = tracks.ofProject(project.id).map { it.id }
+        val kept = wanted.mapNotNull { it.trackId }
+        if (kept.size != kept.toSet().size) throw RuleBroken("A track is on the list twice.")
+        (before - kept.toSet()).forEach {
+            tracks.place(it, null, 0)
+            tracks.focus(it, null)
+        }
+        val ids = wanted.map { it.trackId ?: trackService.create(required(it.name, "Give the new track a name.")) }
+        (ids - before.toSet()).forEach { addTrack(project.id, it) }
+        ids.forEachIndexed { index, id -> tracks.place(id, project.id, index + 1) }
+        if (project.kind == ProjectKind.EP && project.active) setFocus(project, ids.filterIndexed { index, _ -> wanted[index].focused })
     }
 
-    @Transactional
-    fun reorder(
-        id: Long,
-        order: List<Long>,
+    /** First out, then in, so two tracks can change places without being one too many. */
+    private fun setFocus(
+        project: Project,
+        wanted: List<Long>,
     ) {
-        unreleased(id)
-        val members = tracks.ofProject(id).map { it.id }
-        if (order.toSet() != members.toSet() || order.size != members.size) throw RuleBroken("The track list changed. Reload the page.")
-        order.forEachIndexed { index, trackId -> tracks.place(trackId, id, index + 1) }
+        val (into, out) = tracks.ofProject(project.id).filter { !it.locked }.partition { it.id in wanted }
+        if (into.size > TrackService.MAX_FOCUS) throw RuleBroken("Only ${TrackService.MAX_FOCUS} tracks can be in focus.")
+        out.forEach { trackService.focus(it.id, false) }
+        into.forEach { trackService.focus(it.id, true) }
     }
 
     fun setOrderDone(
@@ -149,14 +177,10 @@ class ProjectService(
         done: Boolean,
     ) = projects.update(unreleased(id).copy(artworkDone = done))
 
-    @Transactional
-    fun chooseCover(
+    fun setCover(
         id: Long,
-        itemId: Long,
-    ) {
-        val item = board.find(itemId)?.takeIf { it.kind == BoardKind.IMAGE } ?: throw RuleBroken("Choose an image from the board.")
-        projects.update(unreleased(id).copy(coverItemId = item.id))
-    }
+        coverId: Long,
+    ) = projects.update(unreleased(id).copy(coverId = coverId))
 
     @Transactional
     fun park(
@@ -166,7 +190,9 @@ class ProjectService(
         val project = unreleased(id)
         if (project.parked == parked) return
         if (!parked) makeRoom(project.kind)
-        projects.update(project.copy(parked = parked))
+        // A date that passed while nobody was looking is no date to work towards.
+        val due = if (!parked && !project.deadline.isAfter(today())) usualDate(project.kind) else project.deadline
+        projects.update(project.copy(parked = parked, deadline = due))
         if (parked) tracks.ofProject(id).forEach { tracks.focus(it.id, null) }
     }
 

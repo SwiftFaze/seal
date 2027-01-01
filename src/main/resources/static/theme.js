@@ -1,4 +1,4 @@
-// The theme follows Windows until the switch on the obi chooses one. Loaded before the first paint.
+// The theme follows Windows until the switch in the bar chooses one. Loaded before the first paint.
 (function () {
   'use strict';
   var KEY = 'seal.theme';
