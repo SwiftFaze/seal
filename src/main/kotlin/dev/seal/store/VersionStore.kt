@@ -37,6 +37,13 @@ class VersionStore(
     fun ofTrack(trackId: Long): List<Version> =
         jdbc.list("SELECT * FROM versions WHERE track_id = ? ORDER BY released DESC, exported_at DESC, id DESC", trackId, row = ::version)
 
+    /** When each track was last exported. */
+    fun lastExports(): Map<Long, LocalDateTime> =
+        jdbc
+            .list("SELECT track_id, MAX(exported_at) AS at FROM versions WHERE track_id IS NOT NULL GROUP BY track_id") {
+                it.getLong("track_id") to it.time("at")!!
+            }.toMap()
+
     fun unsorted(): List<Version> =
         jdbc.list("SELECT * FROM versions WHERE track_id IS NULL AND dismissed = 0 ORDER BY exported_at DESC, id DESC", row = ::version)
 

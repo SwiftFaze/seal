@@ -18,10 +18,12 @@ import java.time.LocalDateTime
 
 enum class VaultOrder(
     val label: String,
-    val of: (Age) -> LocalDateTime,
+    /** The date of its Ableton project, or null to go by the exports. */
+    val of: ((Age) -> LocalDateTime)?,
 ) {
     MODIFIED("Recently modified", Age::changedAt),
     CREATED("Recently created", Age::madeAt),
+    EXPORTED("Recently exported", null),
 }
 
 /** A track, or an export that belongs to none yet. */
@@ -33,7 +35,7 @@ data class VaultRow(
     val wave: Wave?,
     /** The project it is on, or that it is closed. */
     val label: String?,
-    /** What it is sorted by: a date of its Ableton project, or without one, of its export. */
+    /** What it is sorted by: a date of its Ableton project, or of its last export. */
     val at: LocalDateTime?,
 )
 
@@ -51,14 +53,28 @@ class VaultController(
         @RequestParam(defaultValue = "MODIFIED") sort: VaultOrder,
         model: Model,
     ): String {
-        val dates = ages.ofTracks().mapValues { sort.of(it.value) }
-        val (inLive, loose) = tracks.all().partition { it.id in dates || it.projectId != null }
         val newestFirst = compareByDescending<VaultRow> { it.at }
         model.addAttribute("sort", sort)
         model.addAttribute("sorts", VaultOrder.entries)
-        model.addAttribute("vault", inLive.map { row(it, dates[it.id]) }.sortedWith(newestFirst))
-        model.addAttribute("loose", (loose.map { row(it, null) } + versions.unsorted().map(::row)).sortedWith(newestFirst))
+        val (vault, loose) = if (sort.of == null) byExport() else byProject(sort.of)
+        model.addAttribute("vault", vault.sortedWith(newestFirst))
+        model.addAttribute("loose", loose.sortedWith(newestFirst))
         return "tracks"
+    }
+
+    /** What has no Ableton project comes apart, after everything that does. */
+    private fun byProject(date: (Age) -> LocalDateTime): Pair<List<VaultRow>, List<VaultRow>> {
+        val dates = ages.ofTracks().mapValues { date(it.value) }
+        val exports = versions.lastExports()
+        val (inLive, loose) = tracks.all().partition { it.id in dates || it.projectId != null }
+        val rows = { of: List<Track> -> of.map { row(it, dates[it.id] ?: exports[it.id]) } }
+        return rows(inLive) to rows(loose) + versions.unsorted().map(::row)
+    }
+
+    /** Every export has a date, so they are all one list; what was never exported ends it. */
+    private fun byExport(): Pair<List<VaultRow>, List<VaultRow>> {
+        val exports = versions.lastExports()
+        return tracks.all().map { row(it, exports[it.id]) } + versions.unsorted().map(::row) to emptyList()
     }
 
     private fun row(
@@ -66,7 +82,6 @@ class VaultController(
         date: LocalDateTime?,
     ): VaultRow {
         val view = views.track(track, trackService.kindOf(track))
-        val at = date ?: view.latest?.exportedAt
         val label =
             when {
                 track.projectId != null -> label(projects.get(track.projectId), view)
@@ -79,7 +94,7 @@ class VaultController(
             href = "/tracks/${track.id}",
             wave = view.wave,
             label = label,
-            at = at,
+            at = date,
         )
     }
 

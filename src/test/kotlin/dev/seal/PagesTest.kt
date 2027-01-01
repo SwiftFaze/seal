@@ -137,6 +137,9 @@ class PagesTest : SealTest() {
         jdbc.sql("UPDATE track_folders SET created_at = '2025-10-11T09:00:00' WHERE name = 'Young'").update()
         scan.scan()
         assertEquals(listOf("Old", "Young", "mystery.wav"), names("/tracks?sort=CREATED"))
+        // By export they are one list, and what was never exported ends it.
+        assertEquals(listOf("Young", "mystery.wav", "Old"), names("/tracks?sort=EXPORTED"))
+        assertContains(page("/tracks"), "Recently exported")
         val stray = versions.unsorted().single().id
         // Being on a project changes nothing about where it is listed.
         submit("/projects", "name" to "Record", "kind" to "EP", "alias" to "")
