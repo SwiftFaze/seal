@@ -31,20 +31,21 @@ class DashboardController(
     private val nudges: NudgeService,
     private val scan: ScanService,
     private val views: Views,
-    private val shelves: Shelves,
+    private val board: Board,
 ) {
     @GetMapping("/")
     fun dashboard(model: Model): String {
         if (settings.folders() == null) return "redirect:/settings"
-        // The EP is what Now is about; a single runs under it, or takes its place.
         val active = projects.active().map(views::project).sortedBy { it.project.kind }
-        val vault = shelves.vault()
-        model.addAttribute("main", active.firstOrNull())
-        model.addAttribute("second", active.getOrNull(1))
-        model.addAttribute("vault", vault)
+        val todos = board.todos(active)
+        model.addAttribute("runs", active.map(board::run))
+        model.addAttribute("ep", active.firstOrNull { it.project.kind == ProjectKind.EP })
+        model.addAttribute("todos", todos)
+        model.addAttribute("open", todos.sumOf { of -> of.notes.count { !it.done } })
+        model.addAttribute("figures", board.figures())
+        model.addAttribute("days", board.daysWorked())
         model.addAttribute("reopened", nudges.situation().reopened)
         model.addAttribute("problems", scan.last?.problems.orEmpty())
-        if (active.isEmpty()) model.addAttribute("recent", vault.take(RECENT).map { views.track(it, ProjectKind.SINGLE) })
         addCheckIn(model, active)
         return "dashboard"
     }
@@ -90,7 +91,6 @@ class DashboardController(
 
     private companion object {
         const val HISTORY = 4
-        const val RECENT = 4
     }
 }
 

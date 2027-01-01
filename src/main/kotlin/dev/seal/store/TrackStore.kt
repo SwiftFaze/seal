@@ -166,6 +166,10 @@ class TrackStore(
             LocalDate.parse(it.getString("day"))
         }
 
+    /** The days anything was saved on, newest first. */
+    fun sessionDays(): List<LocalDate> =
+        jdbc.list("SELECT DISTINCT substr(saved_at, 1, 10) AS day FROM saves ORDER BY day DESC") { LocalDate.parse(it.getString("day")) }
+
     fun sessionDaysSince(
         since: LocalDateTime,
         trackId: Long?,

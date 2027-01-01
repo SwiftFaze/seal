@@ -28,6 +28,12 @@ class NoteStore(
     fun ofTrack(trackId: Long): List<Note> =
         jdbc.list("SELECT * FROM notes WHERE track_id = ? ORDER BY at_seconds IS NULL, at_seconds, id", trackId, row = ::note)
 
+    fun countDoneSince(since: LocalDateTime): Int =
+        jdbc
+            .with("SELECT COUNT(*) FROM notes WHERE kind IN ('TODO', 'FIX') AND done_at >= ?", since)
+            .query(Int::class.java)
+            .single()
+
     fun insert(note: Note): Long =
         jdbc.insert(
             "INSERT INTO notes (track_id, version_id, kind, at_seconds, body, created_at) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",

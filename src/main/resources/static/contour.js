@@ -261,6 +261,25 @@ window.Contour = (function () {
       else dashed([1.5, 5], () => line([[2, H / 2], [W - 2, H / 2]], colour.mid, 1.2));
     },
 
+    // A project's percentage from day to day, against the dotted line of a steady pace.
+    run(canvas) {
+      const { days, today, due, planned } = canvas.dataset;
+      const points = canvas.dataset.points.split(',').map(p => p.split(':').map(Number));
+      const X = day => 1 + day / days * (W - 2), Y = percent => H - 1 - percent / 100 * (H - 7);
+      const steps = points.flatMap(([day, percent], i) => i ? [[X(day), Y(points[i - 1][1])], [X(day), Y(percent)]] : [[X(day), Y(percent)]]);
+      const now = X(today);
+      pen.fillStyle = colour.line;
+      pen.beginPath();
+      [[X(0), Y(0)], ...steps, [now, Y(0)]].forEach(p => pen.lineTo(p[0], p[1]));
+      pen.fill();
+      line([[0, Y(0)], [W, Y(0)]], colour.strong);
+      dashed([3, 5], () => line([[X(0), steps[0][1]], [X(Math.max(due, 0)), Y(100)]], colour.mid));
+      line(steps, colour.ink, 1.5);
+      line([[now, 0], [now, H]], colour.red, 1.5);
+      const left = now > W - 110;
+      text('planned ' + planned + '%', now + (left ? -8 : 8), H - 14, colour.dim, left ? 'right' : 'left');
+    },
+
     waves(canvas) {
       const all = canvas.dataset.waves ? canvas.dataset.waves.split(';') : [''];
       const room = W / all.length;
@@ -370,7 +389,7 @@ window.Contour = (function () {
     document.querySelectorAll('canvas[data-draw]').forEach(canvas => {
       const box = canvas.getBoundingClientRect();
       if (box.bottom < 0 || box.top > innerHeight) { canvas.drawn = null; return; }
-      const small = canvas.dataset.draw === 'wave' || canvas.dataset.draw === 'waves';
+      const small = canvas.dataset.draw === 'wave' || canvas.dataset.draw === 'waves' || canvas.dataset.draw === 'run';
       const mine = small && canvas.dataset.version !== undefined && canvas.dataset.version === state.version;
       const now = [stamp, canvas.clientWidth, canvas.clientHeight, mine ? state.at : ''].join();
       if (small && canvas.drawn === now) return;

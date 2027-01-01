@@ -66,9 +66,9 @@ class FinishingTest : SealTest() {
         assertEquals("Settle the track order first.", submit("/projects/$ep/release"))
         submit("/projects/$ep/order-done", "done" to true)
         assertEquals("Finish the artwork first.", submit("/projects/$ep/release"))
-        assertContains(page("/"), "tracks closed")
+        assertContains(page("/projects/$ep"), "tracks closed")
         submit("/projects/$ep/artwork-done", "done" to true)
-        assertContains(page("/"), "Release Record")
+        assertContains(page("/projects/$ep"), "Release Record")
         assertNull(submit("/projects/$ep/release"))
         assertContains(page("/projects/$ep"), "Released ")
         assertContains(assertNotNull(submit("/tracks/$one/unlock", "reason" to "one more tweak")), "is released")
@@ -221,8 +221,46 @@ class FinishingTest : SealTest() {
         assertNull(submit("/projects/$ep/tracks", "name" to "Brand new"))
         assertContains(assertNotNull(submit("/projects/$ep/tracks", "name" to " ")), "Pick a track")
         assertEquals(listOf("Brand new"), tracks.ofProject(ep).map { it.name })
-        val now = page("/")
-        listOf("Record", "Brand new", "Open single").forEach { assertContains(now, it) }
+        assertContains(page("/projects/$ep"), "Brand new")
+        listOf("Record", "Song", "No to-dos.").forEach { assertContains(page("/"), it) }
+    }
+
+    @Test
+    fun `Now lists what is left to do, and changing a project happens on its own page`() {
+        assertContains(page("/"), "Nothing is running")
+        val (other, focused, solo) = listOf("Other", "Focused", "Solo").map(::newTrack)
+        val ep = newProject("Record", "EP", other, focused)
+        newProject("Song", "SINGLE", solo)
+        submit("/tracks/$focused/focus", "on" to true)
+        listOf(other, focused, solo).forEach { submit("/tracks/$it/notes", "kind" to "TODO", "body" to "To-do of $it") }
+        submit("/tracks/$other/notes", "kind" to "NOTE", "body" to "Just a thought")
+        val listed = { Regex("To-do of (\\d+)</span>").findAll(page("/")).map { it.groupValues[1].toLong() }.toList() }
+        assertEquals(listOf(focused, solo, other), listed())
+        val controls = listOf("Edit tracks", "Add track", "Put in focus", "Track order settled", "new-project")
+        controls.forEach { assertFalse(page("/").contains(it), it) }
+        controls.dropLast(1).forEach { assertContains(page("/projects/$ep"), it) }
+        assertFalse(page("/").contains("Just a thought"))
+
+        // A to-do ticked today stays, so a wrong tick can be taken back; tomorrow it is gone.
+        val note = notes.ofTrack(solo).single().id
+        submit("/tracks/$solo/notes/$note/done", "done" to true)
+        assertContains(page("/"), "to-do done, last 7 days")
+        assertEquals(listOf(focused, solo, other), listed())
+        clock.time = clock.time.plusDays(1)
+        assertEquals(listOf(focused, other), listed())
+    }
+
+    @Test
+    fun `draws a project from its first day to its date`() {
+        val track = newTrack("One")
+        newProject("Record", "EP", track)
+        submit("/tracks/$track/stage", "stage" to "IDEA", "done" to true)
+        clock.time = clock.time.plusDays(10)
+        submit("/tracks/$track/stage", "stage" to "BUILD", "done" to true)
+        assertContains(page("/"), "data-points=\"0:9,10:26\"")
+        // Past its date, the drawing goes on until today.
+        clock.time = clock.time.plusYears(1)
+        assertContains(page("/"), "data-today=\"375\" data-due=\"84\" data-days=\"375\"")
     }
 
     @Test

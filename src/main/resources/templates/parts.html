@@ -16,7 +16,7 @@
 <canvas class="wave" th:fragment="wave(wave)" data-draw="wave" role="img" th:attr="aria-label=${wave != null ? 'Waveform' : 'No export'},data-wave=${wave?.outline},data-written=${wave?.written},data-version=${wave?.versionId},data-seconds=${wave?.seconds}"></canvas>
 
 <!-- A cover, or the place where one will be. -->
-<th:block th:fragment="cover(project, size)"><img th:if="${project.coverId}" class="cover" th:classappend="${size}" th:src="@{/covers/{id}(id=${project.coverId})}" th:alt="${'Cover of ' + project.name}"><div th:unless="${project.coverId}" class="cover none" th:classappend="${size}"><span class="dim" th:if="${size == ''}">No cover</span></div></th:block>
+<th:block th:fragment="cover(project)"><img th:if="${project.coverId}" class="cover" th:src="@{/covers/{id}(id=${project.coverId})}" th:alt="${'Cover of ' + project.name}"><div th:unless="${project.coverId}" class="cover none"><span class="dim">No cover</span></div></th:block>
 
 <!-- Every track of a project in its own row. The canvas under the rows draws them on the project's stages. -->
 <div class="lanes" th:fragment="lanes(p, pick)" th:attr="data-stages=${p.stages},data-planned=${p.standing.pace.planned},data-live=${p.project.active},data-pick=${pick},data-order=${p.project.releasedAt == null ? '/projects/' + p.project.id + '/order' : null}">

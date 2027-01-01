@@ -17,6 +17,8 @@ same cut-off early: once a track's stages are done you close it, and from then o
 - **The track as a ring.** Its waveform goes once round a circle. Click it to pin a to-do to a moment, and set where each
   section starts to see which part isn't written yet. To-dos stay with the track from one export to the next.
 - **Stages that add up to a percentage**, with a polish list that ends at five fixes.
+- **Now is the dashboard.** The to-dos of everything that is running, how each project is doing against its plan, and how
+  often you worked. Everything that changes a project is on the project's own page.
 - **Pages open clean.** *Edit* brings out the controls. Playing, comparing, ticking stages and to-dos, writing
   notes, and adding projects, and tracks don't need it.
 - **Closing.** Reopening a closed track takes a written reason, and Seal asks when you save one in Live anyway. Ideas

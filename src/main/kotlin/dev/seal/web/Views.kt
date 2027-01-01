@@ -3,6 +3,7 @@ package dev.seal.web
 import dev.seal.domain.Drawing
 import dev.seal.domain.Note
 import dev.seal.domain.NoteKind
+import dev.seal.domain.Pace
 import dev.seal.domain.Progress
 import dev.seal.domain.ProjectKind
 import dev.seal.domain.Stage
@@ -59,8 +60,9 @@ data class ProjectView(
     val standing: Standing,
     val tracks: List<TrackView>,
     /** Its date, and where it is heading. */
+    val heading: String,
+    /** The same with what was planned for today, for where no drawing shows it. */
     val dueLine: String,
-    val dueShort: String,
 ) {
     val project get() = standing.project
     val percent get() = standing.percent
@@ -154,7 +156,7 @@ class Views(
     )
 
     fun project(standing: Standing) =
-        ProjectView(standing, standing.tracks.map { track(it, standing.project.kind) }, dueLine(standing), dueShort(standing))
+        ProjectView(standing, standing.tracks.map { track(it, standing.project.kind) }, heading(standing), dueLine(standing))
 
     /** Whether a track was worked on, for each of the last two months' days, oldest first. */
     fun lastDays(sessions: List<LocalDate>): List<Boolean> {
@@ -163,23 +165,28 @@ class Views(
         return (DAYS_SHOWN - 1 downTo 0L).map { today.minusDays(it) in worked }
     }
 
-    private fun dueShort(standing: Standing): String {
+    private fun due(standing: Standing): String {
         val left = standing.pace.daysLeft
         val time = if (left < 0) "${format.count(-left, "day")} over" else "${format.count(left, "day")} left"
         return "Due ${format.day(standing.project.deadline)}, $time."
     }
 
+    private fun heading(standing: Standing) = listOfNotNull(due(standing), landing(standing.pace)).joinToString(" ")
+
     private fun dueLine(standing: Standing): String {
-        val pace = standing.pace
-        val steady = "${dueShort(standing)} Planned for today: ${pace.planned}%."
-        val landsOn = pace.landsOn ?: return steady
+        val planned = "Planned for today: ${standing.pace.planned}%."
+        return listOfNotNull(due(standing), planned, landing(standing.pace)).joinToString(" ")
+    }
+
+    private fun landing(pace: Pace): String? {
+        val landsOn = pace.landsOn ?: return null
         val verdict =
             when {
                 pace.daysLate > 0 -> "${format.count(pace.daysLate, "day")} late"
                 pace.daysLate < 0 -> "${format.count(-pace.daysLate, "day")} early"
                 else -> "right on the date"
             }
-        return "$steady Heading for ${format.day(landsOn)}, $verdict."
+        return "Heading for ${format.day(landsOn)}, $verdict."
     }
 
     private companion object {

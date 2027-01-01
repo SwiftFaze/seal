@@ -24,7 +24,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 
-/** The pages about projects. The running EP has no page of its own: it lives on Now. */
+/** The pages about projects. */
 @Controller
 @RequestMapping("/projects")
 class ProjectPages(
@@ -52,7 +52,6 @@ class ProjectPages(
         model: Model,
     ): String {
         val project = service.get(id)
-        if (project.active && project.kind == ProjectKind.EP) return "redirect:/"
         val view = views.project(service.standing(project))
         model.addAttribute("view", view)
         model.addAttribute("vault", shelves.vault())
@@ -90,7 +89,7 @@ class ProjectController(
     ): String {
         val id = service.create(Plan(name, kind, alias, deadline, trackId))
         redirect.addFlashAttribute("said", "${service.get(id).name} is running.")
-        return "redirect:/"
+        return "redirect:/projects/$id"
     }
 
     @PostMapping("/{id}/describe")
@@ -176,7 +175,7 @@ class ProjectController(
     ): String {
         service.park(id, parked)
         redirect.addFlashAttribute("said", "${service.get(id).name} is ${if (parked) "parked" else "running again"}.")
-        return if (parked) "redirect:/projects" else "redirect:/"
+        return if (parked) "redirect:/projects" else "redirect:/projects/$id"
     }
 
     @PostMapping("/{id}/release")

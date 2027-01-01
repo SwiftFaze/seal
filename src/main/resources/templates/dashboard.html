@@ -46,7 +46,7 @@
     <span class="m" th:text="${'saved on ' + @fmt.count(evidence.daysSaved, 'day') + ', ' + @fmt.count(evidence.newVersions, 'export')}"></span>
     <form class="plain end" method="post" th:action="@{/commitments/{id}/answer(id=${commitment.id})}"><button name="outcome" value="DONE">Already done</button></form>
   </div>
-  <th:block th:if="${commitment == null and main != null}">
+  <th:block th:if="${commitment == null and !#lists.isEmpty(runs)}">
     <div class="sunday tight" th:if="${answered != null}" th:with="how=${answered.outcome.name()}">
       <span class="dim" th:text="${how == 'DONE' ? 'Done' : (how == 'PARTLY' ? 'Partly done' : 'Not done')}"></span>
       <form class="plain end" method="post" th:action="@{/commitments/{id}/undo(id=${answered.id})}"><button class="link">Undo</button></form>
@@ -60,91 +60,46 @@
     </form>
   </th:block>
 
-  <!-- Nothing is running -->
-  <th:block th:if="${main == null}">
-    <div class="top">
-      <div><h1>Nothing is running</h1></div>
-      <div class="row end"><button type="button" data-open="new-project" data-fill-kind="EP">Start an EP</button><button type="button" class="solid" data-open="new-project" data-fill-kind="SINGLE">Start a single</button></div>
-    </div>
-    <section class="box one br" th:if="${!#lists.isEmpty(recent)}">
-      <div class="rows"><h2>Last saved in the vault</h2>
-        <div class="vr" th:each="view : ${recent}">
-          <a class="name" th:href="@{/tracks/{id}(id=${view.track.id})}" th:text="${view.track.name}">AB12</a>
-          <canvas th:replace="~{parts :: wave(${view.wave})}"></canvas>
-          <span class="m"><th:block th:text="${view.latest != null ? @fmt.length(view.latest.seconds) : 'no export'}"></th:block><br><th:block th:text="${@fmt.ago(view.track.lastSavedAt)}"></th:block></span>
-          <th:block th:replace="~{parts :: playTrack(${view})}"></th:block>
-          <button type="button" class="wide" data-open="new-project" data-fill-kind="SINGLE" th:attr="data-fill-name=${view.track.name},data-fill-track-id=${view.track.id}">Make it a single</button>
-        </div>
-      </div>
-    </section>
-    <p class="dim" th:if="${#lists.isEmpty(recent)}">The vault is empty.</p>
-    <div class="row gap"><a class="btn" href="/tracks">Open the vault</a></div>
-    <div class="foot" th:if="${!#lists.isEmpty(history)}"><section th:replace="~{::past}"></section></div>
-  </th:block>
+  <div class="figures" th:classappend="${ep == null} ? 'three'">
+    <div><div class="num"><th:block th:text="${figures.daysWorked}">4</th:block> <small>of 7</small></div><p class="dim">days worked, last 7 days</p></div>
+    <div><div class="num" th:text="${figures.todosDone}">6</div><p class="dim" th:text="${(figures.todosDone == 1 ? 'to-do' : 'to-dos') + ' done, last 7 days'}">to-dos done</p></div>
+    <div><div class="num" th:text="${figures.exports}">5</div><p class="dim" th:text="${(figures.exports == 1 ? 'export' : 'exports') + ', last 30 days'}">exports</p></div>
+    <div th:if="${ep != null}"><div class="num"><th:block th:text="${ep.closed}">1</th:block> <small th:text="${'of ' + ep.tracks.size()}">of 5</small></div><p class="dim">EP tracks closed</p></div>
+  </div>
 
-  <!-- The EP, or the single when there is no EP -->
-  <th:block th:if="${main != null}" th:with="ep=${main != null and main.project.kind.name() == 'EP'}">
-    <div class="sumup">
-      <th:block th:replace="~{parts :: cover(${main.project}, 'sm')}"></th:block>
-      <div class="num" th:text="${main.percent + '%'}">46%</div>
-      <div class="about"><h1 th:text="${main.project.name}">EP</h1>
-        <p class="dim"><b class="late" th:if="${main.standing.pace.behind}">Behind.</b> <th:block th:text="${main.dueLine}"></th:block></p></div>
-      <div class="row end">
-        <button type="button" th:if="${ep}" data-open="edit-project">Edit EP</button>
-        <button type="button" th:if="${ep and !#lists.isEmpty(main.tracks)}" data-edit><span class="v">Edit tracks</span><span class="e">Done</span></button>
-        <a class="btn" th:unless="${ep}" th:href="@{/projects/{id}(id=${main.project.id})}">Open single</a>
-        <button type="button" th:if="${ep or #lists.isEmpty(main.tracks)}" data-open="add-track">Add track</button>
-        <button type="button" class="solid" th:if="${main.playable != ''}" th:attr="data-queue=${main.playable}">Play it through</button>
-      </div>
-    </div>
-    <section class="box br">
-      <div>
-        <div th:replace="~{parts :: lanes(${main}, 'dock')}"></div>
-        <th:block th:if="${second != null}">
-          <div class="second">
-            <div class="num" th:text="${second.percent + '%'}">52%</div>
-            <div class="about"><h2><th:block th:text="${second.project.name}"></th:block> <span class="tag">Single</span></h2>
-              <p class="dim"><b class="late" th:if="${second.standing.pace.behind}">Behind.</b> <th:block th:text="${second.dueShort}"></th:block></p></div>
-            <a class="btn end" th:href="@{/projects/{id}(id=${second.project.id})}">Open single</a>
-          </div>
-          <div th:replace="~{parts :: lanes(${second}, 'dock')}"></div>
-        </th:block>
-      </div>
-      <div class="docks">
-        <p class="dock dim" data-dock="">No track picked</p>
-        <th:block th:each="p : ${ {main, second} }" th:if="${p != null}">
-          <aside class="dock" hidden th:each="view : ${p.tracks}" th:with="t=${view.track}" th:attr="data-dock=${t.id},aria-label=${t.name}">
-            <div class="row"><h2 th:text="${t.name}">AB12</h2><th:block th:replace="~{parts :: tag(${view})}"></th:block></div>
-            <div class="num" th:text="${view.percent + '%'}">54%</div>
-            <div th:replace="~{parts :: bits(${view})}"></div>
-            <p class="dim" th:text="${t.locked ? 'Closed' : view.now + ', saved ' + @fmt.ago(t.lastSavedAt)}"></p>
-            <p th:if="${view.latest == null}">No export yet</p>
-            <p th:if="${view.latest != null and view.stale and !t.locked}" th:text="${'Saved since the last export, ' + @fmt.day(view.latest.exportedAt)}"></p>
-            <ul th:if="${!t.locked}"><th:block th:each="n, i : ${view.next}" th:if="${i.index < 3}"><th:block th:replace="~{parts :: note(${n}, true, false)}"></th:block></th:block></ul>
-            <div class="row bottom">
-              <a class="btn solid" th:href="@{/tracks/{id}(id=${t.id})}">Open track</a>
-              <form class="plain" th:if="${!t.locked and p.project.kind.name() == 'EP'}" method="post" th:action="@{/tracks/{id}/focus(id=${t.id})}"><input type="hidden" name="on" th:value="${!t.focused}"><button th:text="${t.focused ? 'Take out of focus' : 'Put in focus'}">Put in focus</button></form>
-            </div>
-          </aside>
-        </th:block>
-      </div>
-    </section>
-    <div class="foot">
-      <section th:replace="~{parts :: release(${main})}"></section>
-      <section th:if="${second == null}">
-        <h2 th:text="${ep ? 'Room for a single' : 'Room for an EP'}">Room for a single</h2>
-        <div class="row"><button type="button" data-open="new-project" th:attr="data-fill-kind=${ep ? 'SINGLE' : 'EP'}" th:text="${ep ? 'Start a single' : 'Start an EP'}">Start a single</button></div>
-      </section>
-      <th:block th:if="${!#lists.isEmpty(history)}">
-      <section th:fragment="past">
-        <h2>Past weeks</h2>
-        <ul><li class="todo" th:each="c : ${history}"><span class="say-what" th:text="${c.body}"></span><span class="m end" th:text="${c.outcome.label + ', ' + @fmt.day(c.dueOn)}"></span></li></ul>
-      </section>
+  <div class="board">
+    <section class="todos br">
+      <th:block th:if="${#lists.isEmpty(runs)}">
+        <h1>Nothing is running</h1>
+        <div class="row gap"><a class="btn" href="/projects">Open projects</a></div>
       </th:block>
+      <th:block th:unless="${#lists.isEmpty(runs)}">
+        <h2>To do<span class="m" th:text="${open}">9</span></h2>
+        <p class="dim" th:if="${#lists.isEmpty(todos)}">No to-dos.</p>
+        <div class="of" th:each="of : ${todos}">
+          <div class="head">
+            <a th:href="@{/tracks/{id}(id=${of.view.track.id})}" th:text="${of.view.track.name}">AB12</a><th:block th:replace="~{parts :: tag(${of.view})}"></th:block>
+            <span class="dim" th:text="${of.view.now}">Mix</span>
+            <span class="m end" th:text="${of.project.kind.name() == 'EP' ? of.project.name : 'Single'}">EP</span>
+          </div>
+          <ul><th:block th:each="n : ${of.notes}"><th:block th:replace="~{parts :: note(${n}, true, false)}"></th:block></th:block></ul>
+        </div>
+      </th:block>
+    </section>
+    <div class="going">
+      <section th:each="r : ${runs}" th:with="p=${r.view}">
+        <div class="head"><a th:href="@{/projects/{id}(id=${p.project.id})}" th:text="${p.project.name}">EP</a><span class="tag" th:if="${p.project.kind.name() == 'SINGLE'}">Single</span><span class="num" th:text="${p.percent + '%'}">46%</span></div>
+        <p class="dim"><b class="late" th:if="${p.standing.pace.behind}">Behind.</b> <th:block th:text="${p.heading}"></th:block></p>
+        <canvas class="run" data-draw="run" role="img" th:attr="aria-label=${p.percent + '%, planned ' + p.standing.pace.planned + '%'},data-points=${r.points},data-today=${r.today},data-due=${r.due},data-days=${r.days},data-planned=${p.standing.pace.planned}"></canvas>
+        <div class="ends m"><span th:text="${@fmt.day(r.from)}">2 Nov</span><span th:text="${@fmt.day(r.until)}">28 Feb</span></div>
+      </section>
+      <section><h2>Days worked</h2>
+        <div class="wk" role="img" aria-label="Days worked, oldest first"><i th:each="d : ${days}" th:classappend="${d} ? 'w'"></i></div>
+        <div class="ends m"><span>60 days ago</span><span>today</span></div></section>
+      <section th:if="${!#lists.isEmpty(history)}"><h2>Past weeks</h2>
+        <ul><li class="todo" th:each="c : ${history}"><span class="say-what" th:text="${c.body}"></span><span class="m end" th:text="${c.outcome.label + ', ' + @fmt.day(c.dueOn)}"></span></li></ul></section>
     </div>
-    <th:block th:replace="~{parts :: projectDialogs(${main}, ${vault})}"></th:block>
-  </th:block>
-  <dialog th:replace="~{parts :: newProject(${vault})}"></dialog>
+  </div>
 </th:block>
 </body>
 </html>

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(${view.project.name}, 'projects', ~{::content})}">
 <body>
-<th:block th:fragment="content" th:with="p=${view.project},out=${view.project.releasedAt != null},parked=${view.project.parked},ep=${view.project.kind.name() == 'EP'}">
+<th:block th:fragment="content" th:with="p=${view.project},out=${view.project.releasedAt != null},parked=${view.project.parked},ep=${view.project.kind.name() == 'EP'},docked=${view.project.kind.name() == 'EP' and view.project.active and !#lists.isEmpty(view.tracks)}">
   <a class="link back" href="/projects">All projects</a>
   <div class="projtop">
-    <th:block th:replace="~{parts :: cover(${p}, '')}"></th:block>
+    <th:block th:replace="~{parts :: cover(${p})}"></th:block>
     <div class="pi">
       <h1 th:text="${p.name}">EP</h1>
       <p class="dim" th:text="${p.kind.label + ', ' + @fmt.count(view.tracks.size(), 'track') + (p.alias != null ? ', ' + p.alias : '')}"></p>
@@ -27,7 +27,26 @@
       <button type="button" th:if="${ep or #lists.isEmpty(view.tracks)}" data-open="add-track">Add track</button>
     </div>
   </div>
-  <section class="box one br"><div th:replace="~{parts :: lanes(${view}, 'page')}"></div></section>
+  <section class="box one br" th:unless="${docked}"><div th:replace="~{parts :: lanes(${view}, 'page')}"></div></section>
+  <section class="box br" th:if="${docked}">
+    <div><div th:replace="~{parts :: lanes(${view}, 'dock')}"></div></div>
+    <div class="docks">
+      <p class="dock dim" data-dock="">No track picked</p>
+      <aside class="dock" hidden th:each="one : ${view.tracks}" th:with="t=${one.track}" th:attr="data-dock=${t.id},aria-label=${t.name}">
+        <div class="row"><h2 th:text="${t.name}">AB12</h2><th:block th:replace="~{parts :: tag(${one})}"></th:block></div>
+        <div class="num" th:text="${one.percent + '%'}">54%</div>
+        <div th:replace="~{parts :: bits(${one})}"></div>
+        <p class="dim" th:text="${t.locked ? 'Closed' : one.now + ', saved ' + @fmt.ago(t.lastSavedAt)}"></p>
+        <p th:if="${one.latest == null}">No export yet</p>
+        <p th:if="${one.latest != null and one.stale and !t.locked}" th:text="${'Saved since the last export, ' + @fmt.day(one.latest.exportedAt)}"></p>
+        <ul th:if="${!t.locked}"><th:block th:each="n, i : ${one.next}" th:if="${i.index < 3}"><th:block th:replace="~{parts :: note(${n}, true, false)}"></th:block></th:block></ul>
+        <div class="row bottom">
+          <a class="btn solid" th:href="@{/tracks/{id}(id=${t.id})}">Open track</a>
+          <form class="plain" th:if="${!t.locked}" method="post" th:action="@{/tracks/{id}/focus(id=${t.id})}"><input type="hidden" name="on" th:value="${!t.focused}"><button th:text="${t.focused ? 'Take out of focus' : 'Put in focus'}">Put in focus</button></form>
+        </div>
+      </aside>
+    </div>
+  </section>
 
   <div class="foot">
     <th:block th:if="${out}">
@@ -37,7 +56,7 @@
     </th:block>
     <th:block th:if="${!out and !parked}">
       <section th:replace="~{parts :: release(${view})}"></section>
-      <section><h2>Next on it</h2>
+      <section th:if="${!ep}"><h2>Next on it</h2>
         <ul><th:block th:each="t : ${view.tracks}"><th:block th:each="n : ${t.next}"><th:block th:replace="~{parts :: note(${n}, ${!t.track.locked}, false)}"></th:block></th:block></th:block></ul>
         <p class="dim" th:if="${#lists.isEmpty(view.tracks) or #lists.isEmpty(view.tracks[0].next)}">No to-dos.</p></section>
     </th:block>

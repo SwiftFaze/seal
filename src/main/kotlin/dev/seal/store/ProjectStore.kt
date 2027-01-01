@@ -84,9 +84,11 @@ class ProjectStore(
         )
     }
 
-    fun firstPercent(projectId: Long): DayPercent? =
-        jdbc
-            .list("SELECT day, percent FROM progress_log WHERE project_id = ? ORDER BY day LIMIT 1", projectId) {
-                DayPercent(LocalDate.parse(it.getString("day")), it.getInt("percent"))
-            }.firstOrNull()
+    /** Its percentage on each day that Seal looked, oldest first. */
+    fun percents(projectId: Long): List<DayPercent> =
+        jdbc.list("SELECT day, percent FROM progress_log WHERE project_id = ? ORDER BY day", projectId) {
+            DayPercent(LocalDate.parse(it.getString("day")), it.getInt("percent"))
+        }
+
+    fun firstPercent(projectId: Long): DayPercent? = percents(projectId).firstOrNull()
 }

@@ -235,7 +235,7 @@
     return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * seconds;
   }
 
-  // ---- The lane in the sight on Now, and what is next on it
+  // ---- The lane in the sight on the EP's page, and what is next on it
 
   function pick(id) {
     var docks = document.querySelectorAll('[data-dock]');
@@ -473,12 +473,6 @@
 
   function openDialog(button) {
     var dialog = $(button.dataset.open);
-    // data-fill-name="..." puts that in the dialog's "name" field.
-    Object.keys(button.dataset).forEach(function (key) {
-      if (key.indexOf('fill') !== 0) return;
-      var name = key.charAt(4).toLowerCase() + key.slice(5);
-      dialog.querySelector('[name="' + name + '"]').value = button.dataset[key];
-    });
     dialog.showModal();
   }
 
@@ -526,7 +520,7 @@
     if (id === 'times-here') mark(ring(), live().currentTime);
   }
 
-  // A lane on Now is picked; any other row opens what it is about.
+  // A lane on the EP's page is picked; any other row opens what it is about.
   function clickRow(event) {
     if (event.target.closest('a, button, input, select, label, form, dialog')) return;
     var lane = event.target.closest('.lane');

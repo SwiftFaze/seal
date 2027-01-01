@@ -114,8 +114,9 @@ class PagesTest : SealTest() {
         submit("/tracks/$id/describe", "name" to "Night Bus", "alias" to "Side B")
         assertContains(page("/tracks"), "Night Bus")
         submit("/projects", "name" to "Record", "kind" to "EP", "alias" to "")
-        submit("/tracks/$id/project", "projectId" to jdbc.sql("SELECT id FROM projects").query(Long::class.java).single())
-        assertContains(page("/"), "Night Bus")
+        val project = jdbc.sql("SELECT id FROM projects").query(Long::class.java).single()
+        submit("/tracks/$id/project", "projectId" to project)
+        assertContains(page("/projects/$project"), "Night Bus")
         assertNotNull(submit("/tracks/$id/merge", "into" to id))
     }
 
