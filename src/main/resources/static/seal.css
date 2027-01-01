@@ -369,9 +369,13 @@ dialog.wide { width: min(820px, 94vw); }
 #lab-problem { position: absolute; top: 20px; left: 20px; }
 #lab-ask { position: absolute; z-index: 3; display: grid; gap: 10px; width: 290px; max-width: calc(100% - 16px); padding: 12px; border: 1px solid var(--strong); background: var(--ground); }
 #lab-ask input[type="text"] { width: 100%; background: var(--sunk); }
+#lab-info { position: absolute; z-index: 2; display: grid; gap: 6px; width: max-content; max-width: min(280px, calc(100% - 16px)); padding: 10px 12px; border: 1px solid var(--red); background: var(--ground); overflow-wrap: anywhere; }
+#lab-info .row { gap: 8px; }
+#lab-info .row button { min-height: 32px; padding: 0 10px; }
+.labtodos [data-pin] .say-what { cursor: pointer; }
 #lab-ask .row { flex-wrap: nowrap; gap: 8px; }
 #lab-ask .row button { min-height: 34px; padding: 0 10px; }
-#lab-follow[aria-pressed="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
+#lab-follow[aria-pressed="true"], #lab-heat[aria-pressed="true"] { background: var(--ink); color: var(--ground); border-color: var(--ink); }
 .labtodos ul { columns: 2; column-gap: 40px; }
 .labtodos .todo { break-inside: avoid; border-top: 1px solid var(--line); }
 

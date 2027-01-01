@@ -110,7 +110,7 @@ window.Contour = (function () {
 
   const sights = {};
   let flying = false;
-  function lockOn(canvasKey, target, x, y, r) {
+  function lockOn(canvasKey, target, x, y, r, stroke = colour.red) {
     const now = performance.now();
     const sight = sights[canvasKey] ||= { target: null };
     if (sight.target !== target) {
@@ -126,14 +126,14 @@ window.Contour = (function () {
     const R = r + 90 * (1 - eased);
     sight.x = X;
     sight.y = Y;
-    line([[0, Y], [X - R - 5, Y]], colour.red, 1, 0.28);
-    line([[X + R + 5, Y], [W, Y]], colour.red, 1, 0.28);
-    line([[X, 0], [X, Y - R - 5]], colour.red, 1, 0.28);
-    line([[X, Y + R + 5], [X, H]], colour.red, 1, 0.28);
+    line([[0, Y], [X - R - 5, Y]], stroke, 1, 0.28);
+    line([[X + R + 5, Y], [W, Y]], stroke, 1, 0.28);
+    line([[X, 0], [X, Y - R - 5]], stroke, 1, 0.28);
+    line([[X, Y + R + 5], [X, H]], stroke, 1, 0.28);
     pen.save();
     pen.translate(X, Y);
     pen.rotate((1 - eased) * 1.4);
-    corners(0, 0, R, colour.red, 2, R * 0.55);
+    corners(0, 0, R, stroke, 2, R * 0.55);
     pen.restore();
   }
 
@@ -380,6 +380,15 @@ window.Contour = (function () {
   return {
     state, draw, clock, sections,
     colours: () => colour,
+    /** The sight on another canvas; true while it still flies there. */
+    sightOn(canvasPen, width, height, target, x, y, stroke) {
+      pen = canvasPen;
+      W = width;
+      H = height;
+      flying = false;
+      lockOn('player', target, x, y, 13, stroke);
+      return flying;
+    },
     /** The day the pointer is on, how far the project was then, or null for a day to come, and the plan for it. */
     onRun(canvas, event) {
       const box = canvas.getBoundingClientRect(), { days, today, due } = canvas.dataset;

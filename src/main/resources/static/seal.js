@@ -271,6 +271,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.moment === id));
     });
     drawing.draw();
+    document.dispatchEvent(new Event('seal:moved'));
   }
 
   /** A to-do or note was chosen: the sight goes there, and so does the track. */
@@ -282,6 +283,7 @@
     var seconds = Number(note.dataset.at);
     if (here.id === shownId()) seek(seconds); else here.canvas.dataset.from = seconds;
     pickNote(id);
+    document.dispatchEvent(new Event('seal:note'));
   }
 
   function clickRing(here, event) {
@@ -588,7 +590,8 @@
     play: play,
     where: function () { return ring() ? where(ring()) : 0; },
     goTo: function (seconds) { goTo(ring(), seconds); },
-    goToNote: goToNote
+    goToNote: goToNote,
+    leaveNote: function () { pickNote(null); }
   };
 
   arrive();

@@ -18,7 +18,8 @@ same cut-off early: once a track's stages are done you close it, and from then o
   section starts to see which part isn't written yet. To-dos stay with the track from one export to the next.
 - **A player that shows the sound.** A spectrogram, the spectrum, the waveform and the stereo image of an export, all at the same
   moment and frequency under the pointer. Click the spectrogram to write a to-do at that time and frequency; scroll to zoom.
-  Zoomed in, it follows what plays.
+  Zoomed in, it follows what plays. The spectrogram can be a heatmap.
+  Choose a to-do and the sight goes to it, with its text beside it.
 - **Stages that add up to a percentage**, with a polish list that ends at five fixes.
 - **Time in Live.** Counted while Live is in front and you touched a key or the mouse in the last five minutes, per set.
   Nothing about other programs is kept.

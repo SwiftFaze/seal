@@ -5,7 +5,7 @@
   <div class="labtop">
     <h1 th:text="${track.name}">AB12</h1><button th:replace="~{parts :: play(${shown.id}, ${track.name})}"></button><span class="m" th:text="${shown.fileName}">ab12.wav</span>
     <div class="row end">
-      <button type="button" id="lab-out" aria-label="Zoom out" disabled>−</button><button type="button" id="lab-in" aria-label="Zoom in">+</button><button type="button" id="lab-all" disabled>Whole track</button><button type="button" id="lab-follow" aria-pressed="false">Follow</button>
+      <button type="button" id="lab-out" aria-label="Zoom out" disabled>−</button><button type="button" id="lab-in" aria-label="Zoom in">+</button><button type="button" id="lab-all" disabled>Whole track</button><button type="button" id="lab-follow" aria-pressed="false">Follow</button><button type="button" id="lab-heat" aria-pressed="false">Heatmap</button>
       <a class="btn" th:href="@{/tracks/{id}(id=${track.id},version=${shown.id})}">Close</a>
     </div>
   </div>
@@ -20,6 +20,10 @@
     <canvas id="lab-stereo" role="img" aria-label="Stereo image"></canvas>
     <i id="lab-busy"></i>
     <p id="lab-problem" class="dim" role="alert" hidden>This file can't be read.</p>
+    <div id="lab-info" role="status" hidden>
+      <b id="lab-what"></b><span id="lab-at" class="m"></span>
+      <div class="row"><button type="button" id="lab-done">Done</button><button type="button" class="bare" id="lab-leave">Close</button></div>
+    </div>
     <form id="lab-ask" hidden th:if="${!track.locked}" method="post" th:action="@{/tracks/{id}/notes(id=${track.id})}">
       <b id="lab-spot" class="m ink"></b>
       <input type="hidden" name="versionId" th:value="${shown.id}"><input type="hidden" name="seconds"><input type="hidden" name="hertz">

@@ -116,13 +116,20 @@
     draw();
   }
 
-  // ---- Colours: one scale from the ground to the ink, for the picture and the bars
+  // ---- Colours: one scale for the picture and the bars, from the ground to the ink or as a heatmap
 
-  let colour = {}, scale = [];
+  // It gets lighter all the way, so louder always looks louder. Dark in both themes, and then so is what it is drawn on.
+  const HEAT = [[0, '#05060f'], [0.2, '#1c1a6e'], [0.4, '#7b1fa2'], [0.58, '#d9304c'], [0.75, '#f98e1d'], [0.9, '#fbdf4b'], [1, '#fffce6']];
+  const HEAT_KEY = 'seal-heatmap';
+  let heat = false;
+  try { heat = localStorage.getItem(HEAT_KEY) === 'on'; } catch { /* not kept, then */ }
+
+  let colour = {}, over = {}, scale = [];      // over: for what is drawn on top of the picture
   function readColours() {
     colour = drawing.colours();
-    const stops = [colour.sunk, colour.line, colour.strong, colour.mid, colour.ink].map(hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
-    const at = [0, 0.3, 0.55, 0.78, 1];
+    over = heat ? { sunk: HEAT[0][1], mid: '#ffffff', ink: '#ffffff', red: '#ffffff' } : colour;
+    const pairs = heat ? HEAT : [[0, colour.sunk], [0.3, colour.line], [0.55, colour.strong], [0.78, colour.mid], [1, colour.ink]];
+    const at = pairs.map(([stop]) => stop), stops = pairs.map(([, hex]) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)));
     scale = Array.from({ length: 256 }, (_, i) => {
       const k = Math.max(0, at.findIndex(stop => i / 255 <= stop) - 1), t = (i / 255 - at[k]) / (at[k + 1] - at[k]);
       return stops[k].map((value, c) => value + (stops[k + 1][c] - value) * t);
@@ -196,6 +203,7 @@
     const look = playingHere() || !hover || hover.seconds === null ? now : hover.seconds;
     const hertz = hover && hover.hertz || ask && ask.hertz || lit && lit.hertz || null;
     renderSound(now, hertz, all, lit);
+    renderPicked(all.find(pin => pin.id === drawing.state.note));
     renderScale(hertz);
     renderLevels(look, hertz);
     renderWave(now);
@@ -203,6 +211,7 @@
     renderStereo(look);
     $('lab-out').disabled = $('lab-all').disabled = !zoomed();
     $('lab-follow').setAttribute('aria-pressed', String(following && zoomed()));
+    $('lab-heat').setAttribute('aria-pressed', String(heat));
   }
 
   /** Keeps what plays in the middle, by whole pixels, so that the picture stays sharp while it moves. */
@@ -215,8 +224,16 @@
     give();
   }
 
+  /** The heatmap's own ground, which the page doesn't have when it is light. */
+  function ground() {
+    if (!heat) return;
+    pen.fillStyle = over.sunk;
+    pen.fillRect(0, 0, W, H);
+  }
+
   function renderSound(now, hertz, all, lit) {
     prepare('lab-sound');
+    ground();
     const dense = Math.min(2, window.devicePixelRatio || 1), edge = frame => Math.round(X(frame / sound.rate) * dense) / dense;
     for (const size of new Set([whole, before, step])) {
       if (!size) continue;
@@ -227,26 +244,51 @@
         pen.drawImage(tile.picture, from, 0, to - from, H);
       }
     }
-    SCALE.forEach(([value]) => line(0, Y(value), W, Y(value), colour.mid, 1, 0.16));
-    line(X(now), 0, X(now), H, colour.red, 1.5);
-    if (hover && hover.seconds !== null) line(X(hover.seconds), 0, X(hover.seconds), H, colour.ink, 1, 0.55);
-    if (hertz) line(0, Y(hertz), W, Y(hertz), colour.ink, 1, 0.9);
+    SCALE.forEach(([value]) => line(0, Y(value), W, Y(value), over.mid, 1, 0.16));
+    if (heat) line(X(now), 0, X(now), H, over.sunk, 4, 0.7);
+    line(X(now), 0, X(now), H, over.red, 1.5);
+    if (hover && hover.seconds !== null) line(X(hover.seconds), 0, X(hover.seconds), H, over.ink, 1, 0.55);
+    if (hertz) line(0, Y(hertz), W, Y(hertz), over.ink, 1, 0.9);
     all.forEach(pin => {
       if (pin.seconds < view.from || pin.seconds > view.to) return;
       const x = X(pin.seconds), y = pinY(pin);
       pen.globalAlpha = pin.done ? 0.55 : 1;
-      pen.fillStyle = pin.done ? colour.ink : colour.sunk;
+      pen.fillStyle = pin.done ? over.ink : over.sunk;
       pen.fillRect(x - 5, y - 5, 10, 10);
-      pen.strokeStyle = pin === lit ? colour.red : colour.ink;
+      pen.strokeStyle = pin === lit ? over.red : over.ink;
       pen.lineWidth = pin === lit ? 2.5 : 1.6;
       pen.strokeRect(x - 5, y - 5, 10, 10);
       pen.globalAlpha = 1;
     });
     if (!ask) return;
-    pen.strokeStyle = colour.red;
+    pen.strokeStyle = over.red;
     pen.lineWidth = 2;
     pen.strokeRect(X(ask.seconds) - 6, Y(ask.hertz) - 6, 12, 12);
   }
+
+  // ---- The to-do that was chosen: the sight flies to it, and its card stays beside it while the picture moves
+
+  let picks = 0;         // so that choosing the same one again flies again
+  document.addEventListener('seal:note', () => { picks++; draw(); });
+
+  function renderPicked(pin) {
+    const card = $('lab-info'), shown = pin && !ask && pin.seconds >= view.from && pin.seconds <= view.to;
+    card.hidden = !shown;
+    if (!shown) return;
+    const x = X(pin.seconds), y = pinY(pin);
+    if (drawing.sightOn(pen, W, H, pin.id + ' ' + picks, x, y, over.red)) draw();
+    const says = [drawing.clock(pin.seconds), pin.hertz && called(pin.hertz)].filter(Boolean).join(', ');
+    if ($('lab-what').textContent !== pin.says) $('lab-what').textContent = pin.says;
+    if ($('lab-at').textContent !== says) $('lab-at').textContent = says;
+    const done = pin.done ? 'Not done' : 'Done';
+    if ($('lab-done').textContent !== done) $('lab-done').textContent = done;
+    $('lab-done').hidden = !tickOf(pin.id);
+    const wide = card.offsetWidth, tall = card.offsetHeight, AWAY = 26;
+    const beside = x + AWAY + wide <= W - 8 ? x + AWAY : x - AWAY - wide, fits = beside >= 8;
+    card.style.left = (fits ? beside : clamp(x - wide / 2, 8, Math.max(8, W - wide - 8))) + 'px';
+    card.style.top = (fits ? clamp(y - 14, 8, Math.max(8, H - tall - 8)) : y + AWAY + tall <= H - 8 ? y + AWAY : Math.max(8, y - AWAY - tall)) + 'px';
+  }
+  const tickOf = id => document.querySelector(`.labtodos [data-note="${id}"] .tick`);
 
   function renderScale(hertz) {
     prepare('lab-scale');
@@ -263,6 +305,7 @@
   let heard = { plain: new Float32Array(ROWS), levels: new Float32Array(ROWS).fill(-120) };
   function renderLevels(seconds, hertz) {
     prepare('lab-levels');
+    ground();
     const frame = Math.round(seconds * sound.rate), found = moment(sound, voice, frame);
     if (found) heard = found;
     bring(frame, !found);
@@ -271,17 +314,17 @@
     for (let bar = 0; bar < bars; bar++) {
       let most = 0;
       for (let row = Math.floor(bar / bars * ROWS); row < (bar + 1) / bars * ROWS; row++) most = Math.max(most, levelOf(levels[row], row));
-      pen.fillStyle = bar === picked ? colour.red : `rgb(${scale[Math.round((0.35 + 0.65 * most) * 255)]})`;
+      pen.fillStyle = bar === picked ? over.red : `rgb(${scale[Math.round((heat ? Math.max(0.2, most) : 0.35 + 0.65 * most) * 255)]})`;
       pen.fillRect(0, H - (bar + 1) / bars * H + 0.5, most * (W - 6), H / bars - 1);
     }
     if (average) {
-      pen.strokeStyle = colour.ink;
+      pen.strokeStyle = over.ink;
       pen.lineWidth = 1.2;
       pen.beginPath();
       for (let row = 0; row < ROWS; row += 3) pen.lineTo(levelOf(average[row], row) * (W - 6), H - row / ROWS * H);
       pen.stroke();
     }
-    if (hertz) line(0, Y(hertz), W, Y(hertz), colour.ink, 1, 0.9);
+    if (hertz) line(0, Y(hertz), W, Y(hertz), over.ink, 1, 0.9);
     const level = hertz ? 10 * Math.log10(plain[clamp(Math.floor(shareOf(hertz) * ROWS), 0, ROWS - 1)] + 1e-12) : null;
     $('lab-level').textContent = level === null ? '' : level < -100 ? 'silent' : Math.round(level) + ' dB';
   }
@@ -416,6 +459,7 @@
   window.Tips.sound = (canvas, event) => {
     if (!sound || ask) return '';
     const at = spot(canvas, event), pin = pinAt(at);
+    if (pin && pin.id === drawing.state.note) return '';
     return pin ? pin.says : called(at.hertz);
   };
   window.Tips.levels = (canvas, event) => sound ? called(spot(canvas, event).hertz) : '';
@@ -454,6 +498,7 @@
 
   function openAsk(event, at) {
     const form = $('lab-ask'), box = $('lab').getBoundingClientRect();
+    window.Seal.leaveNote();
     ask = { seconds: at.seconds, hertz: at.hertz };
     form.hidden = false;
     form.reset();
@@ -476,6 +521,12 @@
     if (!$('lab')) return;
     const moment = event.target.closest('[data-moment]');
     if (moment) return reveal(Number(moment.closest('[data-note]').dataset.at));
+    const words = event.target.closest('.labtodos [data-pin] .say-what');
+    if (words && sound) {
+      const { note, at } = words.closest('[data-note]').dataset;
+      reveal(Number(at));
+      return window.Seal.goToNote(note);
+    }
     const button = event.target.closest('canvas, button');
     if (!button || !sound) return;
     const now = window.Seal.where(), centre = now >= view.from && now <= view.to ? now : (view.from + view.to) / 2;
@@ -489,7 +540,10 @@
     else if (button.id === 'lab-out') zoom(2, centre);
     else if (button.id === 'lab-all') look(0, length());
     else if (button.id === 'lab-follow') setFollowing(now);
+    else if (button.id === 'lab-heat') setHeat();
     else if (button.id === 'lab-no') shutAsk();
+    else if (button.id === 'lab-leave') window.Seal.leaveNote();
+    else if (button.id === 'lab-done') tickOf(drawing.state.note).click();
     else if (button.id === 'lab-here') {
       const { seconds } = ask;
       shutAsk();
@@ -537,6 +591,12 @@
     } catch (error) {
       if (mine === visit) fail();
     }
+  }
+
+  function setHeat() {
+    heat = !heat;
+    try { localStorage.setItem(HEAT_KEY, heat ? 'on' : 'off'); } catch { /* not kept, then */ }
+    repaint();
   }
 
   function repaint() {
