@@ -51,8 +51,6 @@ data class TrackView(
     /** One of the two EP tracks in focus. A single is always what you work on, so it doesn't say so. */
     val inFocus: Boolean,
 ) {
-    /** Each stage's worth and how full it is, for the outer circle of the ring. */
-    val arcs get() = cells.joinToString("|") { "${it.weight}:${it.filled}" }
     val sectionsDone get() = track.sections.count { it.done }
 }
 
@@ -100,7 +98,7 @@ class Views(
     ): TrackView {
         val latest = versions.ofTrack(track.id).firstOrNull()
         val current = Progress.current(track, kind)
-        val open = notes.ofTrack(track.id).filter { !it.done && it.kind in setOf(NoteKind.FIX, NoteKind.TODO) }
+        val open = notes.ofTrack(track.id).filter { !it.done && it.kind == NoteKind.TODO }
         return TrackView(
             track = track,
             percent = Progress.ofTrack(track, kind),
@@ -109,7 +107,7 @@ class Views(
             latest = latest,
             wave = latest?.let { wave(track, it) },
             stale = isStale(track, latest),
-            next = open.sortedBy { it.kind != NoteKind.FIX },
+            next = open,
             ready = current == null && !track.locked,
             inFocus = track.focused && !track.locked && kind == ProjectKind.EP,
         )

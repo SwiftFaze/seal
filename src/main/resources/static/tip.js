@@ -19,12 +19,6 @@
     run: function (canvas, event) {
       var spot = drawing.onRun(canvas, event);
       return dayOf(canvas, spot.day) + '\n' + (spot.percent === null ? '' : spot.percent + '%, ') + 'planned ' + spot.planned + '%';
-    },
-    ring: function (canvas, event) {
-      if (!canvas.dataset.version || drawing.state.marks) return '';
-      var seconds = drawing.onRing(canvas, event).turn * Number(canvas.dataset.seconds);
-      var section = drawing.sections().filter(function (s) { return s.start !== null && s.start <= seconds; }).pop();
-      return drawing.clock(seconds) + (section ? '\n' + section.name : '');
     }
   };
 
@@ -39,7 +33,7 @@
   }
 
   function show(event) {
-    var at = event.target.closest('[data-tip], canvas[data-draw="run"], canvas[data-draw="ring"], canvas[data-graph]');
+    var at = event.target.closest('[data-tip], canvas[data-draw="run"], canvas[data-graph]');
     if (!at) return hide();
     if (over !== at) hide();
     var graph = GRAPHS[at.dataset.graph || at.dataset.draw];

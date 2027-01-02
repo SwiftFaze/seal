@@ -61,12 +61,11 @@
   <form class="plain" th:if="${ticks}" method="post" th:action="@{/tracks/{t}/notes/{n}/done(t=${note.trackId},n=${note.id})}"><input type="hidden" name="done" th:value="${!note.done}"><button class="tick" th:attr="aria-pressed=${note.done},aria-label=${'Done: ' + note.body}"></button></form>
   <th:block th:if="${note.atSeconds != null}">
     <button type="button" class="at" th:if="${here}" th:attr="data-moment=${note.id}" aria-pressed="false" th:text="${@fmt.moment(note)}">1:42</button>
-    <a class="at" th:unless="${here}" th:href="${'/tracks/' + note.trackId + (note.hertz != null ? '/player' : '')}" th:attr="data-goto=${note.id}" th:text="${@fmt.moment(note)}">1:42</a>
+    <a class="at" th:unless="${here}" th:href="${'/tracks/' + note.trackId}" th:attr="data-goto=${note.id}" th:text="${@fmt.moment(note)}">1:42</a>
   </th:block>
   <span class="say-what" th:text="${note.body}">Snare too loud</span>
   <span class="tools e" th:if="${here}">
     <form class="plain" th:if="${note.kind.name() == 'NOTE'}" method="post" th:action="@{/tracks/{t}/notes/{n}/kind(t=${note.trackId},n=${note.id})}"><input type="hidden" name="kind" value="TODO"><button class="link">Make a to-do</button></form>
-    <form class="plain" th:if="${note.kind.name() == 'TODO' and !note.done}" method="post" th:action="@{/tracks/{t}/notes/{n}/kind(t=${note.trackId},n=${note.id})}"><input type="hidden" name="kind" value="AFTER_RELEASE"><button class="link">After release</button></form>
     <form class="plain" method="post" th:action="@{/tracks/{t}/notes/{n}/delete(t=${note.trackId},n=${note.id})}"><button class="link" th:attr="aria-label=${'Delete: ' + note.body}">Delete</button></form>
   </span>
 </li>

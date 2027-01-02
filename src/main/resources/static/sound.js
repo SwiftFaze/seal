@@ -1,4 +1,4 @@
-// Reading a recording and working out what sounds in it. The player page uses this for the moment you hear, and its
+// Reading a recording and working out what sounds in it. The player uses this for the moment you hear, and its
 // workers (sound-worker.js) for the picture of the whole.
 self.SealSound = (function () {
   'use strict';

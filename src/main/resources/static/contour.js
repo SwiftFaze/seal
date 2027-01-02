@@ -1,9 +1,8 @@
-// The drawings: each waveform as contour lines, round the ring or small in a list. They read the page's
+// The drawings: each waveform as contour lines in a list, a project's progress, and the sight. They read the page's
 // data attributes and draw only when something changed, so Seal costs nothing while Live is working.
 window.Contour = (function () {
   'use strict';
 
-  const TAU = Math.PI * 2;
   const FLIGHT = 520;            // how long the sight takes to a new target, in ms
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -20,8 +19,7 @@ window.Contour = (function () {
     note: null,                  // the to-do in the sight
     moment: null,                // seconds the next note will be pinned to
     marks: null,                 // section starts being set, in seconds
-    day: null,                   // the canvas and day the pointer is on in a project's graph
-    hover: null                  // where the pointer is on the ring while setting them, from 0 to 1
+    day: null                    // the canvas and day the pointer is on in a project's graph
   };
 
   // ---- Colours and pen
@@ -87,25 +85,7 @@ window.Contour = (function () {
       line([[x + i * (r - arm), y + j * r], [x + i * r, y + j * r], [x + i * r, y + j * (r - arm)]], stroke, width);
     }
   }
-  function square(x, y, r, full) {
-    pen.fillStyle = full ? colour.ink : colour.sunk;
-    pen.fillRect(x - r, y - r, 2 * r, 2 * r);
-    pen.strokeStyle = colour.ink;
-    pen.lineWidth = 1.3;
-    pen.strokeRect(x - r, y - r, 2 * r, 2 * r);
-  }
   function dot(x, y, size, fill) { pen.fillStyle = fill; pen.fillRect(x - size / 2, y - size / 2, size, size); }
-  const polar = (x, y) => (turn, r) => [x + Math.sin(turn * TAU) * r, y - Math.cos(turn * TAU) * r];
-  function arc(x, y, r, from, to, stroke, width = 1, alpha = 1) {
-    pen.globalAlpha = alpha;
-    pen.strokeStyle = stroke;
-    pen.lineWidth = width;
-    pen.beginPath();
-    pen.arc(x, y, r, from * TAU - Math.PI / 2, to * TAU - Math.PI / 2);
-    pen.stroke();
-    pen.globalAlpha = 1;
-  }
-
   // ---- The sight flies from its last target to the new one, turning, and closes round it.
 
   const sights = {};
@@ -191,30 +171,6 @@ window.Contour = (function () {
   // ---- The drawings
 
   const DRAW = {
-    ring(canvas) {
-      const wave = waveOf(canvas), setting = state.marks !== null;
-      const x = W / 2, y = H / 2, R = Math.min(W * 0.8, H) * 0.37, at = polar(x, y);
-      if (wave) ringLines(wave, at, R, setting);
-      else {
-        for (let l = 0; l < 6; l++) dashed([1.5, 6], () => arc(x, y, R * (0.3 + l * 0.11), 0, 1, colour.mid, 1.1, 0.35 + l * 0.08));
-        text('No export yet', x, y, colour.dim, 'center', 13, colour.sunk);
-      }
-      stageArcs(canvas, x, y, R);
-      if (!wave) return;
-      sectionNames(wave, at, R, setting);
-      if (setting) {
-        if (state.hover !== null) {
-          line([at(state.hover, R * 0.12), at(state.hover, R * 1.17)], colour.red, 1.8);
-          const [tx, ty] = at(state.hover, R * 0.9);
-          text(clock(state.hover * wave.seconds), tx, ty, colour.red, 'center', 12, colour.sunk);
-        }
-      } else pins(canvas, wave, at, R);
-      if (state.version === wave.version) {
-        const turn = state.at / wave.seconds;
-        line([at(turn, R * 0.12), at(turn, R * 1.12)], colour.red, 2);
-      }
-    },
-
     wave(canvas) {
       const wave = waveOf(canvas);
       if (wave) contour(wave, 2, W - 2, H / 2, H / 2 - 2, 1, 5);
@@ -256,89 +212,8 @@ window.Contour = (function () {
     }
   };
 
-  // The waveform goes once round as 26 lines; the part that isn't written yet is dotted.
-  function ringLines(wave, at, R, setting) {
-    const LINES = 26, N = wave.loud.length, end = setting ? 1 : wave.written;
-    for (let l = 0; l < LINES; l++) {
-      const f = l / (LINES - 1), points = [];
-      for (let i = 0; i <= N; i++) {
-        const turn = i / N;
-        const loud = turn < end || end === 1 ? joined(wave.loud, i) : 0.05;
-        const drift = Math.sin(turn * TAU * 3 + l * 0.23) * 0.012 + Math.sin(turn * TAU * 5 - l * 0.31) * 0.009;
-        points.push(at(turn, R * (0.12 + f * 0.4 + f * f * loud * 0.62 + drift * f * 1.6)));
-      }
-      const main = l % 5 === 0 || l === LINES - 1, cut = Math.round(end * N);
-      line(points.slice(0, cut + 1), colour.ink, main ? 1.5 : 0.9, (main ? 0.95 : 0.45) * (setting ? 0.6 : 1));
-      if (end < 1) dashed([2, 5], () => line(points.slice(cut), colour.mid, 1, 0.5));
-    }
-  }
-  // Where the end of the track meets its start, the two run into each other.
-  function joined(loud, i) {
-    const N = loud.length, seam = 5, meet = (loud[0] + loud[N - 1]) / 2;
-    if (i < seam) return meet + (loud[i] - meet) * i / seam;
-    if (i > N - seam) return meet + (loud[Math.min(i, N - 1)] - meet) * (N - i) / seam;
-    return loud[i];
-  }
-
-  function stageArcs(canvas, x, y, R) {
-    const arcs = canvas.dataset.arcs.split('|').map(s => s.split(':').map(Number));
-    const whole = arcs.reduce((sum, a) => sum + a[0], 0);
-    let from = 0;
-    for (const [worth, filled] of arcs) {
-      const a = from / whole + 0.004, z = (from + worth) / whole - 0.004;
-      arc(x, y, R * 1.12, a, z, colour.strong);
-      if (filled) arc(x, y, R * 1.12, a, a + (z - a) * filled / 100, colour.ink, 3);
-      from += worth;
-    }
-  }
-
   const sections = () => [...document.querySelectorAll('[data-section]')]
-    .map(el => ({ name: el.dataset.section, start: el.dataset.start === undefined ? null : Number(el.dataset.start) }));
-
-  function sectionNames(wave, at, R, setting) {
-    const all = sections();
-    const starts = setting ? state.marks : all.map(s => s.start);
-    starts.forEach((start, i) => {
-      if (start === null || !all[i] || start >= wave.seconds) return;
-      const a = start / wave.seconds;
-      const next = starts.slice(i + 1).find(s => s !== null);
-      const z = setting || next === undefined ? 1 : Math.min(1, next / wave.seconds);
-      line([at(a, setting ? R * 0.12 : R * 1.06), at(a, R * 1.17)], setting ? colour.ink : colour.mid, setting ? 1.4 : 1);
-      const turn = setting ? a + 0.012 : (a + z) / 2, side = Math.sin(turn * TAU);
-      const [tx, ty] = at(turn, R * (setting ? 1.23 : 1.19));
-      text(all[i].name, tx, ty, setting ? colour.ink : colour.dim, side > 0.3 ? 'left' : side < -0.3 ? 'right' : 'center', 11, colour.sunk);
-    });
-  }
-
-  // To-dos sit at their moment, outside the circle.
-  let hits = [];
-  function pins(canvas, wave, at, R) {
-    hits = [];
-    let chosen = null;
-    document.querySelectorAll('[data-pin]').forEach(el => {
-      const seconds = Number(el.dataset.at);
-      if (seconds > wave.seconds) return;
-      const turn = seconds / wave.seconds, done = el.classList.contains('done'), picked = el.dataset.note === state.note;
-      const [px, py] = at(turn, R * 1.3);
-      line([at(turn, R * 0.5), [px, py]], picked ? colour.red : colour.ink, 1, done ? 0.3 : 0.8);
-      pen.globalAlpha = done ? 0.55 : 1;
-      square(px, py, 5, done);
-      pen.globalAlpha = 1;
-      text(clock(seconds), px + (picked ? 20 : 11), py - 12, picked ? colour.red : colour.dim, 'left', 11, colour.sunk);
-      hits.push({ x: px, y: py, note: el.dataset.note });
-      if (picked) chosen = [px, py];
-    });
-    if (chosen) lockOn('ring ' + canvas.dataset.track, state.note, chosen[0], chosen[1], 13);
-    if (state.moment !== null && state.version !== wave.version) {
-      const turn = state.moment / wave.seconds;
-      line([at(turn, R * 0.12), at(turn, R * 1.12)], colour.red, 1.2);
-    }
-    if (state.moment !== null) {
-      const turn = state.moment / wave.seconds, [px, py] = at(turn, R * 1.3);
-      line([at(turn, R * 1.12), [px, py]], colour.ink, 1.5);
-      text(clock(state.moment), px + (turn > 0.5 ? -8 : 8), py, colour.ink, turn > 0.5 ? 'right' : 'left', 12, colour.sunk);
-    }
-  }
+    .map(el => ({ name: el.dataset.section, start: el.dataset.start === undefined ? null : Number(el.dataset.start), done: el.dataset.done === 'true' }));
 
   // ---- When to draw
 
@@ -399,12 +274,6 @@ window.Contour = (function () {
       state.day = { canvas, day, planned, percent: day > Number(today) ? null : reached[1] };
       draw();
       return state.day;
-    },
-    /** Where on the ring the pointer is, as a share of the track, and the to-do under it if there is one. */
-    onRing(canvas, event) {
-      const box = canvas.getBoundingClientRect(), x = event.clientX - box.left, y = event.clientY - box.top;
-      const near = hits.map(h => ({ note: h.note, far: Math.hypot(h.x - x, h.y - y) })).filter(h => h.far < 18).sort((a, b) => a.far - b.far)[0];
-      return { turn: (Math.atan2(x - box.width / 2, box.height / 2 - y) / TAU + 1) % 1, note: near ? near.note : null };
     }
   };
 })();

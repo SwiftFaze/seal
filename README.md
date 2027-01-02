@@ -14,13 +14,11 @@ same cut-off early: once a track's stages are done you close it, and from then o
   them, or compare two at the same moment.
 - **Knows which track a file is.** `AB12-fixed.wav` and `AB122.wav` belong to `AB12 Project`. Anything unclear waits under
   *Unsorted*.
-- **The track as a ring.** Its waveform goes once round a circle. Click it to pin a to-do to a moment, and set where each
-  section starts to see which part isn't written yet. To-dos stay with the track from one export to the next.
-- **A player that shows the sound.** A spectrogram, the spectrum, the waveform and the stereo image of an export, all at the same
-  moment and frequency under the pointer. Click the spectrogram to write a to-do at that time and frequency; scroll to zoom.
-  Zoomed in, it follows what plays. The spectrogram can be a heatmap.
-  Choose a to-do and the sight goes to it, with its text beside it.
-- **Stages that add up to a percentage**, with a polish list that ends at five fixes.
+- **A track's page shows the sound.** A spectrogram, the spectrum, the waveform and the stereo image of an export, all at the
+  same moment and frequency under the pointer. Click the spectrogram to write a to-do at that time and frequency; scroll to
+  zoom. Zoomed in, it follows what plays. It can be a heatmap. Choose a to-do and the sight goes to it, with its text beside
+  it. Set where each section starts and their names stand over it. To-dos stay with the track from one export to the next.
+- **Stages that add up to a percentage.**
 - **Time in Live.** Counted while Live is in front and you touched a key or the mouse in the last five minutes, per set.
   Nothing about other programs is kept.
 - **Now is the dashboard.** The to-dos of everything that is running, how each project is doing against its plan, and your
@@ -28,8 +26,7 @@ same cut-off early: once a track's stages are done you close it, and from then o
 - **Pages open clean.** *Edit* next to a list brings out its controls, and a project has one window for its name, date,
   cover and tracks. Playing, comparing, ticking stages and to-dos, writing
   notes and starting projects don't need it.
-- **Closing.** Reopening a closed track takes a written reason, and Seal asks when you save one in Live anyway. Ideas
-  that come too late go under *After release*.
+- **Closing.** Reopening a closed track takes a written reason, and Seal asks when you save one in Live anyway.
 - **One EP and one single at a time**, and at most two EP tracks in focus. The vault lists every track, and
   the exports that belong to none yet.
 - **Released music.** Give each alias a folder in Settings. Every folder in it with a WAV or MP3 is a release: one track is a

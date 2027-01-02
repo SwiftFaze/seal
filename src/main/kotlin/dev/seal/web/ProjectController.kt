@@ -1,6 +1,5 @@
 package dev.seal.web
 
-import dev.seal.domain.NoteKind
 import dev.seal.domain.Project
 import dev.seal.domain.ProjectKind
 import dev.seal.service.CoverService
@@ -8,7 +7,6 @@ import dev.seal.service.Description
 import dev.seal.service.Member
 import dev.seal.service.Plan
 import dev.seal.service.ProjectService
-import dev.seal.store.NoteStore
 import dev.seal.store.ProjectStore
 import dev.seal.store.TrackStore
 import dev.seal.store.VersionStore
@@ -35,7 +33,6 @@ class ProjectPages(
     private val store: ProjectStore,
     private val tracks: TrackStore,
     private val versions: VersionStore,
-    private val notes: NoteStore,
     private val views: Views,
     private val shelves: Shelves,
 ) {
@@ -58,7 +55,6 @@ class ProjectPages(
         val view = views.project(service.standing(project))
         model.addAttribute("view", view)
         model.addAttribute("vault", shelves.vault())
-        model.addAttribute("ideas", view.tracks.flatMap { notes.ofTrack(it.track.id) }.filter { it.kind == NoteKind.AFTER_RELEASE })
         model.addAttribute("exports", view.tracks.sumOf { versions.ofTrack(it.track.id).size })
         model.addAttribute("daysTaken", daysTaken(project, view))
         return "project"
