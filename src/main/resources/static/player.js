@@ -336,10 +336,21 @@
     if (wanted.length) Promise.all(wanted.map(i => from.want(i))).then(() => { if (waiting && from === sound) draw(); }).catch(() => {});
   }
 
+  /** The heatmap for the waveform: the further from the middle, the louder. It starts where it can be told from the ground. */
+  function heights(middle, tall) {
+    const fill = pen.createLinearGradient(0, middle - tall, 0, middle + tall), STEPS = 12;
+    for (let i = 0; i <= STEPS; i++) {
+      const loud = Math.abs(i / STEPS * 2 - 1);
+      fill.addColorStop(i / STEPS, `rgb(${scale[Math.round((0.3 + 0.65 * loud) * 255)].map(Math.round)})`);
+    }
+    return fill;
+  }
+
   function renderWave(now) {
     prepare('lab-wave');
+    ground();
     const middle = H / 2, tall = middle * 0.94;
-    pen.fillStyle = colour.ink;
+    pen.fillStyle = heat ? heights(middle, tall) : colour.ink;
     for (let x = 0; x < W; x++) {
       const seconds = view.from + (x + 0.5) / W * (view.to - view.from), frame = seconds * sound.rate;
       let tile = null;
@@ -351,8 +362,8 @@
       pen.fillRect(x, middle - top * tall, 1, Math.max(1, (top - bottom) * tall));
     }
     pen.globalAlpha = 1;
-    line(X(now), 0, X(now), H, colour.red, 1.5);
-    if (hover && hover.seconds !== null) line(X(hover.seconds), 0, X(hover.seconds), H, colour.ink, 1, 0.55);
+    line(X(now), 0, X(now), H, over.red, 1.5);
+    if (hover && hover.seconds !== null) line(X(hover.seconds), 0, X(hover.seconds), H, over.ink, 1, 0.55);
   }
 
   function renderTimes() {
