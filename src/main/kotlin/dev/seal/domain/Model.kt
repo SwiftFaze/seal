@@ -77,12 +77,6 @@ data class Version(
 enum class NoteKind {
     NOTE,
     TODO,
-
-    /** One of the few fixes that define the end of the Polish stage. */
-    FIX,
-
-    /** An idea for a closed track, kept for a next version instead of reopening it. */
-    AFTER_RELEASE,
 }
 
 data class Note(

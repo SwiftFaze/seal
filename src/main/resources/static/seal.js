@@ -138,12 +138,12 @@
     }).catch(function () { $('deck-file').textContent = "This version isn't here any more."; });
   }
 
-  /** The way to the player, unless what you hear is already in it. */
+  /** The way to the track's page, with the player, unless what you hear is already in it. */
   function showOpen(id) {
     var data = info[id];
     var there = $('lab') && $('lab').dataset.version === id;
     $('deck-open').hidden = !data || !data.trackId || !!there;
-    if (data && data.trackId) $('deck-open').href = '/tracks/' + data.trackId + '/player?version=' + id;
+    if (data && data.trackId) $('deck-open').href = '/tracks/' + data.trackId + '?version=' + id;
   }
 
   function step(by) {
@@ -185,11 +185,11 @@
     canvas.setAttribute('aria-valuetext', clock(now) + ' of ' + clock(length));
   }
 
-  /** What shows the track of this page and can be gone through: its ring, or the waveform of the player. */
-  function ring() {
-    var canvas = $('ring') || $('lab-wave');
+  /** The track of this page, which its waveform goes through. */
+  function shown() {
+    var canvas = $('lab-wave');
     if (!canvas || !canvas.dataset.version) return null;
-    return { canvas: canvas, id: canvas.dataset.version, seconds: Number(canvas.dataset.seconds), closed: canvas.dataset.closed === 'true' };
+    return { canvas: canvas, id: canvas.dataset.version, seconds: Number(canvas.dataset.seconds) };
   }
 
   /** Where this page's track is: playing, or where it would start. */
@@ -209,7 +209,7 @@
       slider($('deck-wave'), now, info[id].seconds);
       $('deck-time').textContent = clock(now) + ' / ' + clock(info[id].seconds);
     }
-    var here = ring();
+    var here = shown();
     if (here) slider(here.canvas, where(here), here.seconds);
     showButton($('deck-play'), !paused, '');
     document.querySelectorAll('[data-play]').forEach(function (button) {
@@ -245,23 +245,12 @@
     return Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * seconds;
   }
 
-  // ---- The ring: going to a moment, and pinning the next note to it
+  // ---- Going to a moment, or to a note
 
   function goTo(here, seconds) {
     if (here.id === shownId()) seek(seconds);
-    pinNote(here, seconds);
-  }
-
-  function pinNote(here, seconds) {
     view.moment = seconds;
-    if (seconds !== null) pickNote(null);
-    var field = $('note-seconds');
-    if (field) {
-      field.value = seconds === null ? '' : seconds.toFixed(2);
-      var words = seconds === null ? 'What do you hear?' : 'What do you hear at ' + clock(seconds) + '?';
-      $('note-body').placeholder = words;
-      $('note-body').setAttribute('aria-label', words);
-    }
+    pickNote(null);
     draw();
   }
 
@@ -277,33 +266,21 @@
   /** A to-do or note was chosen: the sight goes there, and so does the track. */
   function goToNote(id) {
     var note = document.querySelector('[data-note="' + id + '"]');
-    var here = ring();
+    var here = shown();
     if (!note || !here) return;
-    pinNote(here, null);
+    view.moment = null;
     var seconds = Number(note.dataset.at);
     if (here.id === shownId()) seek(seconds); else here.canvas.dataset.from = seconds;
     pickNote(id);
     document.dispatchEvent(new Event('seal:note'));
   }
 
-  function clickRing(here, event) {
-    var spot = drawing.onRing(here.canvas, event);
-    var seconds = Math.min(spot.turn, 0.999) * here.seconds;
-    delete here.canvas.dataset.from;
-    if (view.marks) mark(here, seconds);
-    else if (spot.note) goToNote(spot.note);
-    else {
-      goTo(here, seconds);
-      if ($('note-body')) $('note-body').focus({ preventScroll: true });
-    }
-  }
-
-  // ---- Setting where each section starts: one click on the ring per section
+  // ---- Setting where each section starts: one click in the player per section
 
   function setMarks(marks) {
     view.marks = marks;
-    view.hover = null;
-    if (!$('times')) return drawing.draw();
+    document.dispatchEvent(new Event('seal:moved'));
+    if (!$('times')) return;
     $('times').hidden = !marks;
     if ($('times-off')) $('times-off').hidden = !!marks;
     if (marks) {
@@ -311,12 +288,11 @@
       $('times-undo').hidden = marks.length < 2;
       showTimesButtons();
     }
-    drawing.draw();
   }
 
   function showTimesButtons() {
     if (!view.marks || !$('times')) return;
-    var playingHere = ring() && ring().id === shownId();
+    var playingHere = shown() && shown().id === shownId();
     $('times-here').hidden = !playingHere;
     $('times-listen').hidden = playingHere;
   }
@@ -452,8 +428,6 @@
       playButton(data.play);
     } else if (data.moment) {
       goToNote(data.moment);
-    } else if (button.id === 'ring' && ring()) {
-      clickRing(ring(), event);
     } else if (button.id === 'deck-wave' && info[shownId()]) {
       seek(along(button, event, info[shownId()].seconds));
     } else if (button.id.indexOf('times-') === 0) {
@@ -464,11 +438,11 @@
   });
 
   function clickTimes(id) {
-    if (id === 'times-start') { pinNote(ring(), null); pickNote(null); setMarks([0]); }
+    if (id === 'times-start') { pickNote(null); setMarks([0]); }
     if (id === 'times-stop') setMarks(null);
     if (id === 'times-undo') setMarks(view.marks.slice(0, -1));
     if (id === 'times-skip') sendMarks(view.marks);
-    if (id === 'times-here') mark(ring(), live().currentTime);
+    if (id === 'times-here') mark(shown(), live().currentTime);
   }
 
   // A row opens what it is about.
@@ -477,12 +451,6 @@
     var row = event.target.closest('.vr.pick, .pr:not(.over)');
     if (row) row.querySelector('a').click();
   }
-
-  document.addEventListener('pointermove', function (event) {
-    if (!view.marks) return;
-    var over = event.target.id === 'ring' ? drawing.onRing(event.target, event).turn : null;
-    if (over !== view.hover) { view.hover = over; drawing.draw(); }
-  });
 
   var sought = '';            // kept while the vault is sorted another way
 
@@ -508,7 +476,7 @@
   }
 
   function playButton(id) {
-    var here = ring();
+    var here = shown();
     var fresh = shownId() !== id;
     if (fresh && queue.indexOf(id) < 0) queue = [];
     var from = fresh && here && here.id === id ? where(here) : 0;
@@ -545,11 +513,11 @@
 
   // Space plays and pauses, unless something that uses it has the focus.
   document.addEventListener('keydown', function (event) {
-    var wave = event.target.id === 'ring' || event.target.id === 'lab-wave' || event.target.id === 'deck-wave' ? event.target : null;
+    var wave = event.target.id === 'lab-wave' || event.target.id === 'deck-wave' ? event.target : null;
     if (wave && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
       event.preventDefault();
       var by = event.key === 'ArrowLeft' ? -5 : 5;
-      var here = ring();
+      var here = shown();
       if (wave.id !== 'deck-wave') {
         if (here) goTo(here, Math.min(here.seconds, Math.max(0, where(here) + by)));
       } else if (info[shownId()]) {
@@ -557,10 +525,9 @@
       }
     } else if (event.key === ' ' && (playing || $('lab-wave')) && !event.target.closest('input, textarea, select, button, summary, a')) {
       event.preventDefault();
-      if (playing) toggle(); else playButton(ring().id);
-    } else if (event.key === 'Escape' && ring() && !document.querySelector('dialog[open]')) {
+      if (playing) toggle(); else playButton(shown().id);
+    } else if (event.key === 'Escape' && shown() && !document.querySelector('dialog[open]')) {
       if (view.marks) setMarks(null);
-      if ($('ring')) pinNote(ring(), null);
       pickNote(null);
     }
   });
@@ -588,9 +555,10 @@
   // What player.js needs to follow and steer.
   window.Seal = {
     play: play,
-    where: function () { return ring() ? where(ring()) : 0; },
-    goTo: function (seconds) { goTo(ring(), seconds); },
+    where: function () { return shown() ? where(shown()) : 0; },
+    goTo: function (seconds) { goTo(shown(), seconds); },
     goToNote: goToNote,
+    mark: function (seconds) { mark(shown(), seconds); },
     leaveNote: function () { pickNote(null); }
   };
 

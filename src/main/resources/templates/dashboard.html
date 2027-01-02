@@ -15,17 +15,8 @@
     </div>
     <div class="row">
       <form class="plain" method="post" th:action="@{/tracks/{id}/leave-closed(id=${t.id})}"><button class="solid">Leave it closed</button></form>
-      <button type="button" th:attr="data-open=${'idea-' + t.id}">Keep the idea for later</button>
       <button type="button" th:attr="data-open=${'reopen-' + t.id}">Reopen it</button>
     </div>
-    <dialog th:id="${'idea-' + t.id}" th:attr="aria-labelledby=${'idea-title-' + t.id}">
-      <form method="post" th:action="@{/tracks/{id}/leave-closed(id=${t.id})}">
-        <h2 th:id="${'idea-title-' + t.id}">Keep the idea for later</h2>
-        <label>What did you want to change?<input name="idea" required maxlength="500" autofocus></label>
-        <p class="problem" role="alert" hidden></p>
-        <div class="row dfoot"><button class="solid">Keep it</button><button type="button" data-close>Cancel</button></div>
-      </form>
-    </dialog>
     <th:block th:replace="~{parts :: reopen(${t})}"></th:block>
   </section>
 

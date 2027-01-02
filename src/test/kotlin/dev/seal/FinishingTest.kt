@@ -75,30 +75,17 @@ class FinishingTest : SealTest() {
     }
 
     @Test
-    fun `a closed track only takes ideas for later, and needs a reason to open`() {
+    fun `a closed track keeps its to-dos, and needs a reason to open`() {
         val id = newTrack("One")
         submit("/tracks/$id/notes", "kind" to "TODO", "body" to "Louder snare")
         submit("/tracks/$id/lock")
-        assertEquals(NoteKind.AFTER_RELEASE, notes.ofTrack(id).single().kind)
+        assertEquals(NoteKind.TODO, notes.ofTrack(id).single().kind)
         assertContains(assertNotNull(submit("/tracks/$id/notes", "kind" to "NOTE", "body" to "Hm")), "is closed")
         assertContains(assertNotNull(submit("/tracks/$id/stage", "stage" to "MIX", "done" to false)), "is closed")
-        assertNull(submit("/tracks/$id/notes", "kind" to "AFTER_RELEASE", "body" to "Darker intro"))
         assertContains(assertNotNull(submit("/tracks/$id/unlock", "reason" to "  ")), "Say why")
         assertNull(submit("/tracks/$id/unlock", "reason" to "The kick clips"))
         assertContains(page("/tracks/$id"), "The kick clips")
         assertFalse(assertNotNull(tracks.find(id)).locked)
-    }
-
-    @Test
-    fun `polishing ends`() {
-        val id = newTrack("One")
-        repeat(5) { assertNull(submit("/tracks/$id/notes", "kind" to "FIX", "body" to "Fix $it")) }
-        assertContains(assertNotNull(submit("/tracks/$id/notes", "kind" to "FIX", "body" to "Fix 6")), "ends at 5")
-        assertContains(assertNotNull(submit("/tracks/$id/stage", "stage" to "POLISH", "done" to true)), "Finish the list")
-        val fixes = notes.ofTrack(id)
-        fixes.drop(1).forEach { submit("/tracks/$id/notes/${it.id}/done", "done" to true) }
-        submit("/tracks/$id/notes/${fixes.first().id}/delete")
-        assertNull(submit("/tracks/$id/stage", "stage" to "POLISH", "done" to true))
     }
 
     @Test
@@ -247,9 +234,7 @@ class FinishingTest : SealTest() {
         scan.scan()
         assertContains(page("/"), "You saved One again")
         clock.time = clock.time.plusHours(2)
-        assertNotNull(submit("/tracks/$id/leave-closed", "idea" to " "))
-        assertNull(submit("/tracks/$id/leave-closed", "idea" to "Shorter outro"))
-        assertEquals("Shorter outro", notes.ofTrack(id).single().body)
+        assertNull(submit("/tracks/$id/leave-closed"))
         assertFalse(page("/").contains("You saved One again"))
         touch(set, clock.time.plusHours(1))
         scan.scan()

@@ -71,9 +71,8 @@ class PagesTest : SealTest() {
         assertContains(html, "&lt;b&gt;Snare&lt;/b&gt;")
         assertContains(html, "Saved since the last export")
         val note = jdbc.sql("SELECT id FROM notes").query(Long::class.java).single()
-        submit("/tracks/$id/notes/$note/kind", "kind" to "AFTER_RELEASE")
+        assertNull(submit("/tracks/$id/notes/$note/kind", "kind" to "NOTE"))
         assertNotNull(submit("/tracks/${id + 1}/notes/$note/delete"))
-        assertNotNull(submit("/tracks/$id/notes/$note/kind", "kind" to "FIX"))
     }
 
     @Test
@@ -161,7 +160,7 @@ class PagesTest : SealTest() {
     }
 
     @Test
-    fun `section times name the ring and show what isn't written`() {
+    fun `section times are set one after the other`() {
         val id = trackWithExport()
         listOf("Intro", "Drop", "Outro").forEach { submit("/tracks/$id/sections", "name" to it) }
         assertContains(page("/tracks/$id"), "Set section times")
@@ -171,15 +170,13 @@ class PagesTest : SealTest() {
         assertEquals(listOf(0.0, 0.5, null), tracks.find(id)?.sections?.map { it.startsAt })
         val html = page("/tracks/$id")
         assertContains(html, "Change section times")
-        // Nothing is ticked yet, so only the intro of the two seconds counts as written.
-        assertContains(html, "data-written=\"0.25\"")
+        assertContains(html, "data-section=\"Drop\" data-start=\"0.5\" data-done=\"false\"")
     }
 
     @Test
-    fun `the player shows one export, and a to-do keeps its frequency`() {
+    fun `a track's page has the player, and a to-do keeps its frequency`() {
         val id = trackWithExport()
         val version = jdbc.sql("SELECT id FROM versions").query(Long::class.java).single()
-        assertContains(page("/tracks/$id"), "/tracks/$id/player?version=$version")
         val say = { body: String, seconds: Any, hertz: Any ->
             val moment = arrayOf("versionId" to version, "seconds" to seconds, "hertz" to hertz)
             submit("/tracks/$id/notes", "kind" to "TODO", "body" to body, *moment)
@@ -190,15 +187,17 @@ class PagesTest : SealTest() {
         say("Longer", 1, "")
         say("No such place", 99, 100)
         say("No such sound", 1, 99000)
-        val html = page("/tracks/$id/player")
+        val html = page("/tracks/$id")
         listOf("0:01, 210 Hz", "0:01, 3.5 kHz", "0:00, 12 kHz").forEach { assertContains(html, it) }
         listOf("data-hertz=\"210.4\"", "data-version=\"$version\"").forEach { assertContains(html, it) }
         assertEquals(3, "data-hertz".toRegex().findAll(html).count())
-        // From any other page such a to-do leads into the player.
+        // From any other page such a to-do leads there.
         submit("/projects", "name" to "Song", "kind" to "SINGLE", "trackId" to id)
-        assertContains(page("/"), "href=\"/tracks/$id/player\"")
+        assertContains(page("/"), "href=\"/tracks/$id\"")
         submit("/tracks", "name" to "Silent")
-        mvc.perform(get("/tracks/${trackId("Silent")}/player")).andExpect(redirectedUrl("/tracks/${trackId("Silent")}"))
+        val silent = page("/tracks/${trackId("Silent")}")
+        assertContains(silent, "No export yet")
+        assertFalse(silent.contains("id=\"lab\""))
     }
 
     @Test

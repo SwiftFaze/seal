@@ -69,8 +69,7 @@ class Board(
     private fun listed(trackId: Long): List<Note> =
         notes
             .ofTrack(trackId)
-            .filter { it.kind in WORK && (it.doneAt == null || it.doneAt.toLocalDate() == today()) }
-            .sortedBy { it.kind != NoteKind.FIX }
+            .filter { it.kind == NoteKind.TODO && (it.doneAt == null || it.doneAt.toLocalDate() == today()) }
 
     fun run(view: ProjectView): Run {
         val now = DayPercent(today(), view.percent)
@@ -146,9 +145,5 @@ class Board(
                 val value = if (spent > 0) format.duration(spent) else ""
                 Column(name, value, Column.height(spent, most), tips[day] ?: format.weekday(day), day == today())
             }
-    }
-
-    private companion object {
-        val WORK = setOf(NoteKind.FIX, NoteKind.TODO)
     }
 }

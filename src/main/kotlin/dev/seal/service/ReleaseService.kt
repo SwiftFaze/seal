@@ -9,7 +9,6 @@ import dev.seal.domain.Version
 import dev.seal.domain.WavShape
 import dev.seal.store.CoverStore
 import dev.seal.store.Export
-import dev.seal.store.NoteStore
 import dev.seal.store.ProjectStore
 import dev.seal.store.TrackStore
 import dev.seal.store.VersionStore
@@ -107,7 +106,6 @@ class Releases(
     private val projects: ProjectStore,
     private val tracks: TrackStore,
     private val versions: VersionStore,
-    private val notes: NoteStore,
     private val covers: CoverStore,
     private val clock: Clock,
 ) {
@@ -182,7 +180,6 @@ class Releases(
         if (known?.alias == null) tracks.describe(id, known?.name ?: file.title, project.alias)
         if (known?.projectId == null) tracks.place(id, project.id, position)
         if (known == null || !known.locked) {
-            notes.shelveOpenTodos(id)
             tracks.lock(id, at)
             tracks.addEvent(TrackEvent(id, EventKind.LOCKED, at, null))
         }

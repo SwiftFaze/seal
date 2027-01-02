@@ -31,10 +31,7 @@ class NoteService(
         body: String,
         moment: Moment = Moment(),
     ) {
-        val track = if (kind == NoteKind.AFTER_RELEASE) trackService.get(id) else trackService.open(id)
-        if (kind == NoteKind.FIX && notes.ofTrack(id).count { it.kind == NoteKind.FIX } >= MAX_FIXES) {
-            throw RuleBroken("Polish ends at $MAX_FIXES fixes. Take one off the list if this one matters more.")
-        }
+        val track = trackService.open(id)
         val version = moment.versionId?.let(versions::find)?.takeIf { it.trackId == track.id }
         val at = moment.seconds?.takeIf { version != null && it >= 0 && it <= version.seconds }
         val hertz = moment.hertz?.takeIf { at != null && it in AUDIBLE }
@@ -55,8 +52,7 @@ class NoteService(
         noteId: Long,
         kind: NoteKind,
     ) {
-        if (kind == NoteKind.FIX) throw RuleBroken("Write a fix on the polish list instead.")
-        if (kind != NoteKind.AFTER_RELEASE) trackService.open(id)
+        trackService.open(id)
         notes.setKind(note(id, noteId).id, kind)
     }
 
@@ -71,8 +67,7 @@ class NoteService(
         noteId: Long,
     ): Note = notes.find(noteId)?.takeIf { it.trackId == trackId } ?: throw RuleBroken("That note isn't here any more.")
 
-    companion object {
-        const val MAX_FIXES = 5
-        private val AUDIBLE = 10.0..24_000.0
+    private companion object {
+        val AUDIBLE = 10.0..24_000.0
     }
 }

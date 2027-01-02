@@ -1,7 +1,6 @@
 package dev.seal.service
 
 import dev.seal.domain.EventKind
-import dev.seal.domain.NoteKind
 import dev.seal.domain.Progress
 import dev.seal.domain.Project
 import dev.seal.domain.ProjectKind
@@ -11,7 +10,6 @@ import dev.seal.domain.Track
 import dev.seal.domain.TrackEvent
 import dev.seal.domain.Version
 import dev.seal.store.Export
-import dev.seal.store.NoteStore
 import dev.seal.store.ProjectStore
 import dev.seal.store.SectionStore
 import dev.seal.store.TrackStore
@@ -29,7 +27,6 @@ class TrackService(
     private val sections: SectionStore,
     private val projects: ProjectStore,
     private val versions: VersionStore,
-    private val notes: NoteStore,
     private val library: Library,
     private val clock: Clock,
 ) {
@@ -38,8 +35,7 @@ class TrackService(
     fun get(id: Long): Track = tracks.find(id) ?: throw RuleBroken("That track isn't here any more.")
 
     /** The track, if it can still change. */
-    fun open(id: Long): Track =
-        get(id).also { if (it.locked) throw RuleBroken("${it.name} is closed. Unlock it first, or keep the idea for after the release.") }
+    fun open(id: Long): Track = get(id).also { if (it.locked) throw RuleBroken("${it.name} is closed. Reopen it first.") }
 
     fun projectOf(track: Track): Project? = track.projectId?.let(projects::find)
 
@@ -55,8 +51,6 @@ class TrackService(
 
     // ---- Stages
 
-    private fun hasOpenFixes(id: Long) = notes.ofTrack(id).any { it.kind == NoteKind.FIX && !it.done }
-
     @Transactional
     fun setStage(
         id: Long,
@@ -64,9 +58,6 @@ class TrackService(
         done: Boolean,
     ) {
         val track = open(id)
-        if (done && stage == Stage.POLISH && hasOpenFixes(id)) {
-            throw RuleBroken("Polish is done when its fixes are. Finish the list, or take something off it.")
-        }
         if (stage == Stage.ARRANGEMENT && track.sections.isNotEmpty()) {
             track.sections.forEach { sections.setDone(id, it.id, done) }
         } else {
@@ -137,7 +128,6 @@ class TrackService(
 
     fun close(track: Track) {
         val at = now()
-        notes.shelveOpenTodos(track.id)
         tracks.lock(track.id, at)
         tracks.focus(track.id, null)
         tracks.addEvent(TrackEvent(track.id, EventKind.LOCKED, at, null))
@@ -150,7 +140,7 @@ class TrackService(
     ) {
         val track = get(id)
         if (!track.locked) return
-        if (projectOf(track)?.releasedAt != null) throw RuleBroken("${track.name} is released. Keep the idea for a next version.")
+        if (projectOf(track)?.releasedAt != null) throw RuleBroken("${track.name} is released.")
         val why = required(reason, "Say why you're reopening it. That's the whole point of the lock.")
         tracks.lock(id, null)
         tracks.addEvent(TrackEvent(id, EventKind.UNLOCKED, now(), why))

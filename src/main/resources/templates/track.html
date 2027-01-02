@@ -12,50 +12,64 @@
     <button type="button" th:if="${!out}" data-open="edit-track">Edit</button>
   </div>
 
-  <div class="ringpage">
+  <div class="secbar br empty" th:if="${shown == null}"><span>No export yet</span><button type="button" data-open="new-wav">Add a WAV</button></div>
+  <th:block th:if="${shown}">
+  <i hidden th:each="s : ${t.sections}" th:attr="data-section=${s.name},data-start=${s.startsAt},data-done=${s.done}"></i>
+  <!-- player.js draws these from the audio itself. They share one time axis, one frequency axis and one sight. -->
+  <div class="lab" id="lab" th:attr="data-version=${shown.id}">
+    <canvas id="lab-parts" role="img" aria-label="Sections" hidden></canvas><i id="lab-gap" hidden></i>
+    <canvas id="lab-sound" data-graph="sound" role="img" aria-label="Spectrogram"></canvas>
+    <canvas id="lab-scale" aria-hidden="true"></canvas>
+    <canvas id="lab-levels" data-graph="levels" role="img" aria-label="Spectrum"></canvas>
+    <canvas id="lab-time" aria-hidden="true"></canvas>
+    <div class="read m"><span id="lab-mono"></span><span id="lab-level"></span></div>
+    <canvas id="lab-wave" tabindex="0" role="slider" aria-valuemin="0" th:attr="data-version=${shown.id},data-seconds=${shown.seconds},aria-label=${'Position in ' + t.name}"></canvas>
+    <canvas id="lab-stereo" role="img" aria-label="Stereo image"></canvas>
+    <i id="lab-busy"></i>
+    <p id="lab-problem" class="dim" role="alert" hidden>This file can't be read.</p>
+    <div id="lab-info" role="status" hidden>
+      <b id="lab-what"></b><span id="lab-at" class="m"></span>
+      <div class="row"><button type="button" id="lab-done">Done</button><button type="button" class="bare" id="lab-leave">Close</button></div>
+    </div>
+    <form id="lab-ask" hidden th:if="${!t.locked}" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
+      <b id="lab-spot" class="m ink"></b>
+      <input type="hidden" name="versionId" th:value="${shown.id}"><input type="hidden" name="seconds"><input type="hidden" name="hertz">
+      <input type="text" name="body" required maxlength="500" autocomplete="off" aria-label="What do you hear?" placeholder="What do you hear?">
+      <div class="row"><button class="solid" name="kind" value="TODO">To-do</button><button type="button" id="lab-here">Play from here</button><button type="button" class="bare" id="lab-no">Cancel</button></div>
+      <div class="row askmore"><label class="check"><input type="checkbox" id="lab-only">Time only</label><button class="link end" name="kind" value="NOTE">Keep as note</button></div>
+    </form>
+  </div>
+  <div class="labtools">
+    <button type="button" id="lab-out" aria-label="Zoom out" disabled>−</button><button type="button" id="lab-in" aria-label="Zoom in">+</button><button type="button" id="lab-all" disabled>Whole track</button><button type="button" id="lab-follow" aria-pressed="false">Follow</button><button type="button" id="lab-heat" aria-pressed="false">Heatmap</button>
+    <span class="end" id="times-off"><button type="button" id="times-start" th:if="${!t.locked and #lists.size(t.sections) > 1}" th:text="${timed ? 'Change section times' : 'Set section times'}">Set section times</button></span>
+  </div>
+  <form class="secbar" id="times" hidden method="post" th:if="${shown != null and !t.locked}" th:action="@{/tracks/{id}/sections/times(id=${t.id})}">
+    <input type="hidden" name="starts">
+    <span role="status">Click where <b id="times-name">Drop 1</b> starts.</span>
+    <button type="button" id="times-here">It starts here, <span id="times-now">0:00</span></button>
+    <button type="button" id="times-listen" th:attr="data-play=${shown.id}">Listen for it</button>
+    <button type="button" id="times-skip">Not in this export yet</button>
+    <button type="button" id="times-undo">Undo</button>
+    <button type="button" class="bare" id="times-stop">Cancel</button>
+  </form>
+  </th:block>
+
+  <div class="trackpage">
     <div class="side">
       <section data-list="todos">
         <div class="hd"><h2>To do</h2><th:block th:if="${!#lists.isEmpty(todos)}"><button th:replace="~{parts :: edit('todos', 'Edit')}"></button></th:block></div>
         <ul><th:block th:each="n : ${todos}"><th:block th:replace="~{parts :: note(${n}, ${!t.locked}, true)}"></th:block></th:block></ul>
         <p class="dim" th:if="${#lists.isEmpty(todos)}">No to-dos.</p>
         <form id="note" th:if="${!t.locked}" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}">
-          <input type="hidden" name="versionId" th:if="${shown}" th:value="${shown.id}"><input type="hidden" name="seconds" id="note-seconds">
           <div class="line"><input name="body" id="note-body" required maxlength="500" aria-label="What do you hear?" th:placeholder="${shown == null ? 'What''s the next step?' : 'What do you hear?'}"><button class="solid" name="kind" value="TODO">To-do</button></div>
           <div class="row"><button class="link end" name="kind" value="NOTE">Keep as note</button></div>
         </form>
-      </section>
-      <section data-list="fixes" th:if="${!t.locked or !#lists.isEmpty(fixes)}">
-        <div class="hd"><h2>Polish list <span class="m" th:text="${#lists.size(fixes) + ' of ' + maxFixes}"></span></h2><th:block th:if="${!#lists.isEmpty(fixes)}"><button th:replace="~{parts :: edit('fixes', 'Edit')}"></button></th:block></div>
-        <ul><th:block th:each="n : ${fixes}"><th:block th:replace="~{parts :: note(${n}, ${!t.locked}, true)}"></th:block></th:block></ul>
-        <form class="line" th:if="${!t.locked and #lists.size(fixes) < maxFixes}" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}"><input type="hidden" name="kind" value="FIX"><input name="body" required maxlength="200" aria-label="Fix" th:placeholder="${'Fix ' + (#lists.size(fixes) + 1) + ' of ' + maxFixes}"><button>Add</button></form>
       </section>
       <section data-list="notes" th:if="${!#lists.isEmpty(plain)}">
         <div class="hd"><h2>Notes</h2><th:block><button th:replace="~{parts :: edit('notes', 'Edit')}"></button></th:block></div>
         <ul><th:block th:each="n : ${plain}"><th:block th:replace="~{parts :: note(${n}, false, true)}"></th:block></th:block></ul>
       </section>
     </div>
-
-    <section class="rp br">
-      <canvas id="ring" data-draw="ring" th:attr="data-track=${t.id},data-arcs=${view.arcs},data-closed=${t.locked},data-wave=${wave?.outline},data-written=${wave?.written},data-version=${wave?.versionId},data-seconds=${wave?.seconds},tabindex=${shown != null ? '0' : null},role=${shown != null ? 'slider' : 'img'},aria-label=${shown != null ? 'Position in ' + t.name : t.name + ' has no export yet'}" aria-valuemin="0"></canvas>
-      <th:block th:if="${shown}">
-        <i hidden th:each="s : ${t.sections}" th:attr="data-section=${s.name},data-start=${s.startsAt}"></i>
-      </th:block>
-      <div class="secbar" th:if="${shown == null}"><span>No export yet</span><button type="button" data-open="new-wav">Add a WAV</button></div>
-      <div class="secbar" id="times-off" th:if="${shown != null}">
-        <a class="btn" th:href="@{/tracks/{id}/player(id=${t.id},version=${shown.id})}">Open player</a>
-        <button type="button" class="end" id="times-start" th:if="${!t.locked and #lists.size(t.sections) > 1}" th:text="${timed ? 'Change section times' : 'Set section times'}">Set section times</button>
-      </div>
-      <form class="secbar" id="times" hidden method="post" th:if="${shown != null and !t.locked}" th:action="@{/tracks/{id}/sections/times(id=${t.id})}">
-        <input type="hidden" name="starts">
-        <span role="status">Click where <b id="times-name">Drop 1</b> starts.</span>
-        <button type="button" id="times-here">It starts here, <span id="times-now">0:00</span></button>
-        <button type="button" id="times-listen" th:attr="data-play=${shown.id}">Listen for it</button>
-        <button type="button" id="times-skip">Not in this export yet</button>
-        <button type="button" id="times-undo">Undo</button>
-        <button type="button" class="bare" id="times-stop">Cancel</button>
-      </form>
-    </section>
-
     <div class="side">
       <section data-list="sections">
         <div class="hd"><h2>Stages</h2><th:block th:if="${!t.locked}"><button th:replace="~{parts :: edit('sections', 'Edit sections')}"></button></th:block></div>
@@ -86,37 +100,31 @@
         </div>
       </section>
     </div>
-  </div>
-
-  <div class="foot">
-    <section data-list="versions">
-      <div class="hd"><h2>Versions</h2><th:block th:if="${!#lists.isEmpty(versions)}"><button th:replace="~{parts :: edit('versions', 'Edit')}"></button></th:block></div>
-      <ul>
-        <li class="todo" th:each="v, i : ${versions}">
-          <a class="say-what" th:classappend="${v.id == shown.id} ? 'nm' : 'dim'" th:attr="aria-current=${v.id == shown.id ? 'true' : null}" th:href="@{/tracks/{id}(id=${t.id},version=${v.id})}" th:text="${v.fileName}">AB12.wav</a>
-          <span class="tag" th:if="${v.released}">Released</span><span class="m" th:text="${@fmt.day(v.exportedAt)}"></span>
-          <button type="button" class="link v" th:if="${v.id != shown.id}" th:with="day=${@fmt.day(v.exportedAt)}" th:attr="data-compare=${v.id},data-with=${shown.id},aria-label=${'Compare with ' + v.fileName + ' of ' + day}">Compare</button>
-          <form class="plain e" method="post" th:action="@{/tracks/{id}/versions/{v}/unassign(id=${t.id},v=${v.id})}"><button class="link" th:attr="aria-label=${v.fileName + ' is not this track'}">Not this track</button></form>
-        </li>
-      </ul>
-      <p class="dim" th:if="${#lists.isEmpty(versions)}">No exports.</p>
-      <p class="dim under-list" th:if="${shown != null and view.stale and !t.locked}">Saved since the last export</p>
-      <div class="row" th:if="${shown}"><button type="button" data-open="new-wav">Add a WAV</button></div>
-    </section>
-    <section data-list="later">
-      <div class="hd"><h2>After release</h2><th:block th:if="${!#lists.isEmpty(later)}"><button th:replace="~{parts :: edit('later', 'Edit')}"></button></th:block></div>
-      <ul><th:block th:each="n : ${later}"><th:block th:replace="~{parts :: note(${n}, false, true)}"></th:block></th:block></ul>
-      <form class="line" method="post" th:action="@{/tracks/{id}/notes(id=${t.id})}"><input type="hidden" name="kind" value="AFTER_RELEASE"><input name="body" required maxlength="500" aria-label="Idea for later" placeholder="Idea"><button>Keep</button></form>
-    </section>
-    <section>
-      <h2>History</h2>
-      <p class="dim" th:with="worked=${#lists.size(days.?[level == 'w'])}" th:text="${(inLive >= 60 ? @fmt.duration(inLive) + ' in Live, ' : '') + @fmt.count(worked, 'day') + ' in the last two months'}"></p>
-      <div class="wk" role="img" aria-label="Days worked on, oldest first"><i th:each="d : ${days}" th:class="${d.level}" th:attr="data-tip=${d.tip}"></i></div>
-      <div class="row m ends"><span>two months ago</span><span class="end">today</span></div>
-      <ul th:if="${!#lists.isEmpty(events)}">
-        <li class="todo" th:each="e : ${events}"><span class="say-what"><th:block th:text="${e.kind.label}"></th:block><span class="dim" th:if="${e.reason}" th:text="${': ' + e.reason}"></span></span><span class="m" th:text="${@fmt.day(e.at)}"></span></li>
-      </ul>
-    </section>
+    <div class="side">
+      <section data-list="versions">
+        <div class="hd"><h2>Versions</h2><th:block th:if="${!#lists.isEmpty(versions)}"><button th:replace="~{parts :: edit('versions', 'Edit')}"></button></th:block></div>
+        <ul>
+          <li class="todo" th:each="v, i : ${versions}">
+            <a class="say-what" th:classappend="${v.id == shown.id} ? 'nm' : 'dim'" th:attr="aria-current=${v.id == shown.id ? 'true' : null}" th:href="@{/tracks/{id}(id=${t.id},version=${v.id})}" th:text="${v.fileName}">AB12.wav</a>
+            <span class="tag" th:if="${v.released}">Released</span><span class="m" th:text="${@fmt.day(v.exportedAt)}"></span>
+            <button type="button" class="link v" th:if="${v.id != shown.id}" th:with="day=${@fmt.day(v.exportedAt)}" th:attr="data-compare=${v.id},data-with=${shown.id},aria-label=${'Compare with ' + v.fileName + ' of ' + day}">Compare</button>
+            <form class="plain e" method="post" th:action="@{/tracks/{id}/versions/{v}/unassign(id=${t.id},v=${v.id})}"><button class="link" th:attr="aria-label=${v.fileName + ' is not this track'}">Not this track</button></form>
+          </li>
+        </ul>
+        <p class="dim" th:if="${#lists.isEmpty(versions)}">No exports.</p>
+        <p class="dim under-list" th:if="${shown != null and view.stale and !t.locked}">Saved since the last export</p>
+        <div class="row" th:if="${shown}"><button type="button" data-open="new-wav">Add a WAV</button></div>
+      </section>
+      <section>
+        <h2>History</h2>
+        <p class="dim" th:with="worked=${#lists.size(days.?[level == 'w'])}" th:text="${(inLive >= 60 ? @fmt.duration(inLive) + ' in Live, ' : '') + @fmt.count(worked, 'day') + ' in the last two months'}"></p>
+        <div class="wk" role="img" aria-label="Days worked on, oldest first"><i th:each="d : ${days}" th:class="${d.level}" th:attr="data-tip=${d.tip}"></i></div>
+        <div class="row m ends"><span>two months ago</span><span class="end">today</span></div>
+        <ul th:if="${!#lists.isEmpty(events)}">
+          <li class="todo" th:each="e : ${events}"><span class="say-what"><th:block th:text="${e.kind.label}"></th:block><span class="dim" th:if="${e.reason}" th:text="${': ' + e.reason}"></span></span><span class="m" th:text="${@fmt.day(e.at)}"></span></li>
+        </ul>
+      </section>
+    </div>
   </div>
 
   <dialog id="edit-track" aria-labelledby="edit-track-title">

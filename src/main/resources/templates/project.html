@@ -38,8 +38,6 @@
   <div class="foot">
     <th:block th:if="${out}">
       <section><h2>Time taken</h2><p class="dim" th:text="${(daysTaken != null ? @fmt.count(daysTaken, 'day') + ' from first save to release, ' : '') + @fmt.count(exports, 'export')}"></p></section>
-      <section><h2>Ideas for next time</h2>
-        <ul><li class="todo" th:each="n : ${ideas}"><span class="say-what" th:text="${n.body}"></span></li><li class="dim" th:if="${#lists.isEmpty(ideas)}">None</li></ul></section>
     </th:block>
     <th:block th:if="${!out and !parked}">
       <section th:replace="~{parts :: release(${view})}"></section>

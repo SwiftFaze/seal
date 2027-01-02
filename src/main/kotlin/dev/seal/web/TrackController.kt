@@ -56,7 +56,6 @@ class TrackController(
         model.addAttribute("number", project?.let { tracks.ofProject(it.id).indexOfFirst { member -> member.id == id } + 1 })
         model.addAttribute("versions", all)
         model.addAttribute("shown", shown)
-        model.addAttribute("wave", shown?.let { views.wave(track, it) })
         model.addAttribute("events", tracks.events(id))
         model.addAttribute("others", tracks.all().filter { it.id != id })
         model.addAttribute("openProjects", projects.active().map { it.project })
@@ -71,11 +70,8 @@ class TrackController(
         id: Long,
     ) {
         val written = notes.ofTrack(id)
-        model.addAttribute("fixes", written.filter { it.kind == NoteKind.FIX })
         model.addAttribute("todos", written.filter { it.kind == NoteKind.TODO }.sortedWith(IN_SONG_ORDER))
         model.addAttribute("plain", written.filter { it.kind == NoteKind.NOTE })
-        model.addAttribute("later", written.filter { it.kind == NoteKind.AFTER_RELEASE })
-        model.addAttribute("maxFixes", NoteService.MAX_FIXES)
     }
 
     @PostMapping("/{id}/describe")
@@ -191,36 +187,11 @@ class TrackController(
     }
 }
 
-/** One export up close: what sounds when, how loud and how wide, with the to-dos at their place in it. */
-@Controller
-class PlayerController(
-    private val service: TrackService,
-    private val versions: VersionStore,
-    private val notes: NoteStore,
-) {
-    @GetMapping("/tracks/{id}/player")
-    fun page(
-        @PathVariable id: Long,
-        @RequestParam(required = false) version: Long?,
-        model: Model,
-    ): String {
-        val track = service.get(id)
-        val all = versions.ofTrack(id)
-        val shown = all.firstOrNull { it.id == version } ?: all.firstOrNull() ?: return "redirect:/tracks/$id"
-        model.addAttribute("track", track)
-        model.addAttribute("project", service.projectOf(track))
-        model.addAttribute("shown", shown)
-        model.addAttribute("todos", notes.ofTrack(id).filter { it.kind == NoteKind.TODO }.sortedWith(IN_SONG_ORDER))
-        return "player"
-    }
-}
-
 /** Closing a track, and what can happen to a closed one. */
 @Controller
 @RequestMapping("/tracks/{id}")
 class ClosingController(
     private val service: TrackService,
-    private val notes: NoteService,
 ) {
     @PostMapping("/lock")
     fun lock(
@@ -242,17 +213,15 @@ class ClosingController(
         return "redirect:/tracks/$id"
     }
 
-    /** The answer to a closed track that was saved again; an idea written with it is kept for later. */
+    /** The answer to a closed track that was saved again. */
     @PostMapping("/leave-closed")
     fun leaveClosed(
         @PathVariable id: Long,
-        @RequestParam(required = false) idea: String?,
         request: HttpServletRequest,
         redirect: RedirectAttributes,
     ): String {
-        if (idea != null) notes.add(id, NoteKind.AFTER_RELEASE, idea)
         service.leaveClosed(id)
-        redirect.addFlashAttribute("said", if (idea == null) "Left closed." else "Kept for after release.")
+        redirect.addFlashAttribute("said", "Left closed.")
         return request.back("/tracks/$id")
     }
 }

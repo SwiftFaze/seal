@@ -36,7 +36,7 @@ class NoteStore(
         until: LocalDate,
     ): Int =
         jdbc
-            .with("SELECT COUNT(*) FROM notes WHERE kind IN ('TODO', 'FIX') AND done_at >= ? AND done_at < ?", from, until)
+            .with("SELECT COUNT(*) FROM notes WHERE kind = 'TODO' AND done_at >= ? AND done_at < ?", from, until)
             .query(Int::class.java)
             .single()
 
@@ -68,10 +68,5 @@ class NoteStore(
 
     fun delete(id: Long) {
         jdbc.run("DELETE FROM notes WHERE id = ?", id)
-    }
-
-    /** Closing a track leaves no loose ends: what was still to do becomes an idea for a next version. */
-    fun shelveOpenTodos(trackId: Long) {
-        jdbc.run("UPDATE notes SET kind = 'AFTER_RELEASE' WHERE track_id = ? AND kind = 'TODO' AND done_at IS NULL", trackId)
     }
 }
