@@ -80,6 +80,14 @@ class DashboardController(
         return "redirect:/"
     }
 
+    @PostMapping("/commitments/{id}/remove")
+    fun remove(
+        @PathVariable id: Long,
+    ): String {
+        checkIn.remove(id)
+        return "redirect:/"
+    }
+
     @PostMapping("/commitments/{id}/undo")
     fun undo(
         @PathVariable id: Long,

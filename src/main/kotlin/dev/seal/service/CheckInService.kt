@@ -70,6 +70,13 @@ class CheckInService(
         journal.answer(id, outcome)
     }
 
+    /** For one that shouldn't have been made: it is gone, and doesn't count as an answer. */
+    @Transactional
+    fun remove(id: Long) {
+        if (journal.open()?.id != id) throw RuleBroken("That commitment was already answered.")
+        journal.remove(id)
+    }
+
     /** Takes back an answer given by accident. */
     @Transactional
     fun undo(id: Long) {
